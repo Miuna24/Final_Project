@@ -39,6 +39,7 @@ const server = http.createServer((request, response) => {
 });
 
 const sockets = new Map();
+const mainDisplays = new Set();
 const webSockets = new WebSocketServer({ server, maxPayload: 4096 });
 let nextRecipient = 0;
 
@@ -51,6 +52,12 @@ function send(socket, message) {
 function broadcast(message, exceptId, secondExceptId) {
   for (const [id, socket] of sockets) {
     if (id !== exceptId && id !== secondExceptId) send(socket, message);
+  }
+}
+
+function sendToMainDisplays(message) {
+  for (const [id, socket] of sockets) {
+    if (mainDisplays.has(id)) send(socket, message);
   }
 }
 
@@ -69,7 +76,7 @@ function handleMessage(id, socket, message) {
     const contactId = typeof message.contactId === "string" && message.contactId.length <= 80
       ? message.contactId
       : "default";
-    broadcast({ type: "part", contactId: `${id}:${contactId}`, x: message.x, y: message.y }, id);
+    sendToMainDisplays({ type: "part", contactId: `${id}:${contactId}`, x: message.x, y: message.y });
     return;
   }
 
@@ -77,7 +84,7 @@ function handleMessage(id, socket, message) {
     const contactId = typeof message.contactId === "string" && message.contactId.length <= 80
       ? message.contactId
       : "default";
-    broadcast({ type: "part-end", contactId: `${id}:${contactId}` }, id);
+    sendToMainDisplays({ type: "part-end", contactId: `${id}:${contactId}` });
     return;
   }
 
@@ -115,9 +122,12 @@ function handleMessage(id, socket, message) {
   broadcast({ type: "star-transferred" }, id, recipientId);
 }
 
-webSockets.on("connection", (socket) => {
+webSockets.on("connection", (socket, request) => {
   const id = randomUUID();
   sockets.set(id, socket);
+  if (new URL(request.url, "http://localhost").searchParams.get("view") === "main") {
+    mainDisplays.add(id);
+  }
   send(socket, { type: "welcome", id, participants: sockets.size });
   broadcast({ type: "participants", count: sockets.size });
 
@@ -135,6 +145,7 @@ webSockets.on("connection", (socket) => {
 
   socket.on("close", () => {
     sockets.delete(id);
+    mainDisplays.delete(id);
     broadcast({ type: "participants", count: sockets.size });
   });
 

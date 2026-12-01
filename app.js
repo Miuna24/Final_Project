@@ -351,7 +351,8 @@
 
   function connect() {
     const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
-    socket = new WebSocket(`${scheme}//${window.location.host}`);
+    const view = isMain ? "main" : "participant";
+    socket = new WebSocket(`${scheme}//${window.location.host}/?view=${view}`);
     socket.addEventListener("close", () => window.setTimeout(connect, 1500));
     socket.addEventListener("error", () => socket.close());
     socket.addEventListener("message", (event) => {
