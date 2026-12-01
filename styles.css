@@ -160,6 +160,20 @@ body[data-mode="participant"] .floating-star-art--three {
   top: 90%;
 }
 
+body[data-mode="main"] .floating-star-art--one {
+  left: 12%;
+  top: 20%;
+}
+
+body[data-mode="main"] .floating-star-art--two {
+  left: 50%;
+}
+
+body[data-mode="main"] .floating-star-art--three {
+  left: 88%;
+  top: 82%;
+}
+
 @keyframes shape-drift-one {
   0%, 100% { transform: translate(-50%, -50%) translate(0, 0) rotate(-8deg); }
   50% { transform: translate(-50%, -50%) translate(13px, -18px) rotate(8deg); }
