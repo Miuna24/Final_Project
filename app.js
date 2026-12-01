@@ -1,0 +1,571 @@
+(() => {
+  const canvas = document.querySelector("#water");
+  const context = canvas.getContext("2d");
+  const quoteOverlay = document.querySelector("#quote-overlay");
+  const isMain = document.body.dataset.mode === "main";
+  const random = (min, max) => min + Math.random() * (max - min);
+
+  if (quoteOverlay) {
+    quoteOverlay.addEventListener("click", () => {
+      quoteOverlay.disabled = true;
+      quoteOverlay.setAttribute("aria-hidden", "true");
+      quoteOverlay.classList.add("is-dismissed");
+      window.setTimeout(() => quoteOverlay.remove(), 900);
+    }, { once: true });
+  }
+
+  let width = 0;
+  let height = 0;
+  let pixelRatio = 1;
+  let socket;
+  let clientId = "";
+  let frame = 0;
+  let lastTrailSent = 0;
+  let pointer = null;
+  let starDrag = null;
+  let participantCount = 1;
+  let activity = 0;
+  const parts = new Map();
+  const bursts = [];
+  const floatingStars = [];
+  const transfers = new Map();
+
+  function resize() {
+    const bounds = canvas.getBoundingClientRect();
+    width = Math.max(1, bounds.width);
+    height = Math.max(1, bounds.height);
+    pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * pixelRatio);
+    canvas.height = Math.round(height * pixelRatio);
+    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+
+    if (!isMain && floatingStars.length === 0) {
+      for (let i = 0; i < 19; i += 1) {
+        floatingStars.push(makeStar(random(.045, .955), random(.02, .98)));
+      }
+    }
+  }
+
+  function makeStar(x, y, options = {}) {
+    return {
+      x,
+      y,
+      size: options.size || random(2.2, 4.2),
+      phase: random(0, Math.PI * 2),
+      speed: random(.08, .22),
+      drift: random(-.004, .004),
+      brightness: random(.42, .95),
+      hue: options.hue || 201,
+      incoming: Boolean(options.incoming),
+    };
+  }
+
+  function drawStar(x, y, radius, rotation, alpha, color) {
+    context.save();
+    context.translate(x, y);
+    context.rotate(rotation);
+    context.globalAlpha = alpha;
+    context.fillStyle = color;
+    context.shadowColor = color;
+    context.shadowBlur = radius * 3.5;
+    context.beginPath();
+    for (let i = 0; i < 8; i += 1) {
+      const angle = (Math.PI / 4) * i;
+      const length = i % 2 === 0 ? radius : radius * .28;
+      const px = Math.cos(angle) * length;
+      const py = Math.sin(angle) * length;
+      if (i === 0) context.moveTo(px, py);
+      else context.lineTo(px, py);
+    }
+    context.closePath();
+    context.fill();
+    context.restore();
+  }
+
+  function activeParticipants() {
+    return Math.max(1, participantCount - (isMain ? 1 : 0));
+  }
+
+  function stir(amount) {
+    if (isMain) activity = Math.min(1, activity + amount);
+  }
+
+  function smoothStep(value) {
+    const t = Math.max(0, Math.min(1, value));
+    return t * t * (3 - 2 * t);
+  }
+
+  function partFade(part, time) {
+    if (part.releasedAt !== null) {
+      return Math.max(0, 1 - (time - part.releasedAt) / 420);
+    }
+    const idle = time - part.updated - 450;
+    return idle > 0 ? Math.max(0, 1 - idle / 500) : 1;
+  }
+
+  function currentParting(x, y, time, lineIndex) {
+    let displacement = 0;
+    for (const [contactId, part] of parts) {
+      const fade = partFade(part, time);
+      if (fade <= 0) {
+        parts.delete(contactId);
+        continue;
+      }
+      const offsetX = x - part.x * width;
+      const offsetY = y - part.y * height;
+      const radiusX = Math.max(30, Math.min(62, width * .075));
+      const radiusY = Math.max(55, Math.min(150, height * .11));
+      if (Math.abs(offsetX) > radiusX * 2.8 || Math.abs(offsetY) > radiusY * 4) continue;
+
+      const side = Math.sign(offsetX) || (lineIndex % 2 === 0 ? -1 : 1);
+      const crossSection = Math.exp(-.5 * (offsetX / radiusX) ** 2);
+      const verticalFlow = offsetY < 0
+        ? smoothStep((offsetY + radiusY * 2) / (radiusY * 2))
+        : 1 - smoothStep(offsetY / (radiusY * 3));
+      displacement += side * crossSection * verticalFlow * fade * radiusX * 1.7;
+    }
+    return Math.max(-width * .24, Math.min(width * .24, displacement));
+  }
+
+  function drawWater(time) {
+    const center = width * .5;
+    const energy = isMain ? activity : 0;
+    const flowWidth = width * (isMain ? 1.22 : 1.18);
+    const density = Math.max(
+      isMain ? 108 : 88,
+      Math.min(isMain ? 240 : 180, Math.round(width / (isMain ? 7 : 8))),
+    );
+    const surgeHue = (194 + Math.sin(time * .00017) * 55 + energy * 105 + 360) % 360;
+    const glow = context.createRadialGradient(
+      center + Math.sin(time * .00019) * width * .18,
+      height * (.48 + Math.sin(time * .00013) * .1),
+      1,
+      center,
+      height * .48,
+      Math.max(width, height) * .8,
+    );
+
+    context.fillStyle = isMain ? "#030817" : "#031522";
+    context.fillRect(0, 0, width, height);
+    if (isMain) {
+      glow.addColorStop(0, `hsla(${surgeHue}, 100%, 53%, ${.08 + energy * .2})`);
+      glow.addColorStop(.4, `hsla(${(surgeHue + 72) % 360}, 95%, 42%, ${.035 + energy * .1})`);
+    } else {
+      glow.addColorStop(0, "rgba(54, 171, 238, .18)");
+      glow.addColorStop(.46, "rgba(34, 128, 198, .07)");
+    }
+    glow.addColorStop(1, "rgba(3, 21, 34, 0)");
+    context.fillStyle = glow;
+    context.fillRect(0, 0, width, height);
+
+    for (let line = 0; line < density; line += 1) {
+      const progress = line / Math.max(1, density - 1);
+      const side = progress * 2 - 1;
+      const base = center + side * flowWidth * .5;
+      const phase = line * .61;
+      const edgeWeight = Math.max(.3, 1 - Math.abs(side) * .48);
+      const amplitude = isMain
+        ? 10 + energy * 58 + (line % 9) * 1.5
+        : 10 + (line % 9) * 1.4;
+      const frequency = isMain ? 7 + energy * 8 : 6.4;
+      const hue = isMain
+        ? (surgeHue + Math.sin(time * .0002 + progress * 14) * (35 + energy * 52) + line * .42 + 360) % 360
+        : 196 + Math.sin(time * .00012 + line * .1) * 5 + progress * 8;
+
+      context.beginPath();
+      for (let step = 0; step <= 42; step += 1) {
+        const y = (step / 42) * height;
+        const depth = y / height;
+        const wave = Math.sin(depth * frequency * Math.PI + time * (.00042 + energy * .00075) + phase) * amplitude;
+        const eddy = Math.sin(depth * (isMain ? 19 + energy * 17 : 17) - time * .0011 + phase * 1.7) *
+          (isMain ? 2 + energy * 29 : 2.4);
+        const crossCurrent = isMain
+          ? Math.sin(depth * 10 + time * .00054 + line * .09) * energy * 28
+          : Math.sin(depth * 9 + time * .00055 + phase) * 2;
+        const x = base + (wave + eddy + crossCurrent) * edgeWeight +
+          currentParting(base, y, time, line);
+        if (step === 0) context.moveTo(x, y);
+        else context.lineTo(x, y);
+      }
+
+      const highlight = line % (isMain ? 5 : 6) === 0;
+      const lightness = isMain ? 59 + energy * 13 : 72 + (line % 4) * 2;
+      const alpha = isMain
+        ? (highlight ? .44 + energy * .38 : .16 + energy * .24)
+        : (highlight ? .58 : .25);
+      context.lineWidth = highlight ? (isMain ? 1.25 + energy * 1.1 : 1.1) : 1;
+      context.strokeStyle = `hsla(${hue}, ${isMain ? 96 : 92}%, ${lightness}%, ${alpha})`;
+      context.shadowBlur = highlight ? (isMain ? 10 + energy * 24 : 9) : 0;
+      context.shadowColor = isMain
+        ? `hsla(${hue}, 100%, 65%, ${.5 + energy * .4})`
+        : "rgba(105, 202, 255, .9)";
+      context.stroke();
+    }
+    context.shadowBlur = 0;
+
+    const particleCount = isMain ? 90 : 68;
+    for (let i = 0; i < particleCount; i += 1) {
+      const progress = (time * (isMain ? .000075 + energy * .00006 : .00007) + i * .071) % 1;
+      const y = progress * (height + 24) - 12;
+      const offset = Math.sin(progress * (isMain ? 15 + energy * 12 : 13) + i * 4.8) * flowWidth * .48;
+      const x = center + offset;
+      const pulse = .38 + .4 * Math.sin(time * .001 + i * 1.6) ** 2;
+      const particleHue = isMain ? (surgeHue + i * 2.6) % 360 : 199;
+      context.beginPath();
+      context.arc(x, y, i % 7 === 0 ? 1.45 : .8, 0, Math.PI * 2);
+      context.fillStyle = `hsla(${particleHue}, 100%, ${isMain ? 78 : 85}%, ${pulse})`;
+      context.shadowColor = `hsla(${particleHue}, 100%, 70%, .9)`;
+      context.shadowBlur = isMain ? 8 + energy * 12 : 8;
+      context.fill();
+    }
+    context.shadowBlur = 0;
+  }
+
+  function drawPartRings(time) {
+    for (const part of parts.values()) {
+      const fade = partFade(part, time);
+      if (fade <= 0) continue;
+      const x = part.x * width;
+      const y = part.y * height;
+      const hue = isMain ? (194 + energyHue(time) + part.x * 90) % 360 : 199;
+      const held = part.releasedAt === null;
+      for (let ring = 0; ring < 2; ring += 1) {
+        const radius = held
+          ? 13 + ring * 9 + Math.sin(time * .006) * 1.5
+          : 13 + (time - part.releasedAt) * (.025 + ring * .012);
+        context.beginPath();
+        context.ellipse(x, y, radius * 1.4, radius * .42, 0, 0, Math.PI * 2);
+        context.strokeStyle = `hsla(${hue}, 100%, 78%, ${fade * (.2 - ring * .075)})`;
+        context.lineWidth = 1;
+        context.stroke();
+      }
+      for (const side of [-1, 1]) {
+        for (let spray = 0; spray < 3; spray += 1) {
+          const sprayX = x + side * (19 + spray * 8 + Math.sin(time * .004 + spray) * 2);
+          const sprayY = y + Math.cos(time * .005 + spray * 1.7) * (3 + spray * 2);
+          context.beginPath();
+          context.arc(sprayX, sprayY, Math.max(.5, (2 - spray * .35) * fade), 0, Math.PI * 2);
+          context.fillStyle = `hsla(${hue}, 100%, 88%, ${fade * (.72 - spray * .13)})`;
+          context.shadowColor = `hsla(${hue}, 100%, 70%, .9)`;
+          context.shadowBlur = 9;
+          context.fill();
+        }
+      }
+      context.shadowBlur = 0;
+    }
+  }
+
+  function energyHue(time) {
+    return (Math.sin(time * .00017) * 55 + activity * 105 + 360) % 360;
+  }
+
+  function drawBursts(time) {
+    if (isMain) return;
+    for (let i = bursts.length - 1; i >= 0; i -= 1) {
+      const burst = bursts[i];
+      const age = time - burst.started;
+      if (age > 1500) {
+        bursts.splice(i, 1);
+        continue;
+      }
+      const fade = 1 - age / 1500;
+      for (const spark of burst.sparks) {
+        const drift = age / 1000;
+        const x = (spark.x + spark.dx * drift) * width;
+        const y = (spark.y + spark.dy * drift) * height;
+        drawStar(x, y, spark.size * (.65 + fade * .35), age * .001 + spark.phase, fade * spark.alpha, spark.color);
+      }
+    }
+  }
+
+  function drawStars(time, delta) {
+    if (isMain) return;
+    for (let i = floatingStars.length - 1; i >= 0; i -= 1) {
+      const star = floatingStars[i];
+      if (starDrag && starDrag.star === star) continue;
+      if (star.incoming) {
+        star.x += (star.targetX - star.x) * Math.min(1, delta * .0014);
+        star.y += (star.targetY - star.y) * Math.min(1, delta * .0014);
+        if (Math.abs(star.x - star.targetX) + Math.abs(star.y - star.targetY) < .008) {
+          star.x = star.targetX;
+          star.y = star.targetY;
+          delete star.targetX;
+          delete star.targetY;
+          star.incoming = false;
+        }
+      } else {
+        star.y -= star.speed * delta / height;
+        star.x += Math.sin(time * .0006 + star.phase) * star.drift * delta / 16;
+        if (star.y < -.025) {
+          star.y = 1.025;
+          star.x = random(.04, .96);
+        }
+      }
+      const shimmer = .58 + Math.sin(time * .0015 + star.phase) * .2;
+      drawStar(star.x * width, star.y * height, star.size, time * .00015 + star.phase, star.brightness * shimmer, `hsl(${star.hue} 84% 82%)`);
+    }
+  }
+
+  function drawDraggedStar(time) {
+    if (!isMain && starDrag) {
+      drawStar(starDrag.x * width, starDrag.y * height, starDrag.star.size * 1.25, time * .001, 1, "#c8f2ff");
+    }
+  }
+
+  function animate(time) {
+    const delta = Math.min(40, time - (frame || time));
+    frame = time;
+    if (isMain) {
+      const duration = 1700 + Math.min(activeParticipants(), 20) * 120;
+      activity *= Math.exp(-delta / duration);
+    } else if (pointer && pointer.hasPart && time - pointer.lastPart > 180) {
+      sendPart(pointer, pointer.position);
+    }
+    context.clearRect(0, 0, width, height);
+    drawStars(time, delta);
+    drawWater(time);
+    drawPartRings(time);
+    drawBursts(time);
+    drawDraggedStar(time);
+    requestAnimationFrame(animate);
+  }
+
+  function connect() {
+    const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
+    socket = new WebSocket(`${scheme}//${window.location.host}`);
+    socket.addEventListener("close", () => window.setTimeout(connect, 1500));
+    socket.addEventListener("error", () => socket.close());
+    socket.addEventListener("message", (event) => {
+      let message;
+      try {
+        message = JSON.parse(event.data);
+      } catch {
+        return;
+      }
+      handleMessage(message);
+    });
+  }
+
+  function send(message) {
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify(message));
+      return true;
+    }
+    return false;
+  }
+
+  function receivePart(contactId, x, y) {
+    const now = performance.now();
+    if (!parts.has(contactId) && parts.size >= 32) {
+      parts.delete(parts.keys().next().value);
+    }
+    parts.set(contactId, {
+      x,
+      y,
+      updated: now,
+      releasedAt: null,
+    });
+  }
+
+  function sendPart(activePointer, point) {
+    activePointer.position = point;
+    activePointer.hasPart = true;
+    activePointer.lastPart = performance.now();
+    receivePart(activePointer.contactId, point.x, point.y);
+    send({
+      type: "part",
+      contactId: activePointer.contactId,
+      x: point.x,
+      y: point.y,
+    });
+  }
+
+  function releasePart(contactId) {
+    const part = parts.get(contactId);
+    if (part && part.releasedAt === null) part.releasedAt = performance.now();
+  }
+
+  function receiveTrail(points) {
+    stir(.025 + Math.min(points.length, 8) * .003 + Math.min(activeParticipants(), 16) * .004);
+    if (isMain) return;
+
+    const sparks = [];
+    for (const point of points) {
+      for (let i = 0; i < 3; i += 1) {
+        const angle = random(0, Math.PI * 2);
+        const speed = random(.012, .075);
+        sparks.push({
+          x: point.x,
+          y: point.y,
+          dx: Math.cos(angle) * speed,
+          dy: Math.sin(angle) * speed,
+          size: random(2, 5),
+          phase: random(0, Math.PI),
+          alpha: random(.5, 1),
+          color: Math.random() > .2 ? "#b9eaff" : "#e4f7ff",
+        });
+      }
+    }
+    bursts.push({ sparks, started: performance.now() });
+    while (bursts.length > 18) bursts.shift();
+  }
+
+  function handleMessage(message) {
+    if (message.type === "welcome") {
+      clientId = message.id;
+      participantCount = message.participants;
+      return;
+    }
+    if (message.type === "participants") {
+      participantCount = message.count;
+      return;
+    }
+    if (message.type === "part") {
+      receivePart(message.contactId, message.x, message.y);
+      stir(.055 + Math.min(activeParticipants(), 16) * .004);
+      return;
+    }
+    if (message.type === "part-end") {
+      releasePart(message.contactId);
+      return;
+    }
+    if (message.type === "trail") {
+      receiveTrail(message.points);
+      return;
+    }
+    if (message.type === "star-arrival" && !isMain) {
+      const x = message.side === "left" ? 0 : message.side === "right" ? 1 : random(.08, .92);
+      const y = message.side === "top" ? 0 : message.side === "bottom" ? 1 : random(.12, .88);
+      const star = makeStar(x, y, { size: random(3, 5), hue: 207, incoming: true });
+      star.targetX = random(.08, .92);
+      star.targetY = random(.12, .88);
+      floatingStars.push(star);
+      return;
+    }
+    if (message.type === "transfer-result" && !isMain) {
+      const transfer = transfers.get(message.transferId);
+      if (!transfer) return;
+      transfers.delete(message.transferId);
+      if (message.sent) return;
+
+      transfer.star.x = transfer.x;
+      transfer.star.y = transfer.y;
+      floatingStars.splice(Math.min(transfer.index, floatingStars.length), 0, transfer.star);
+    }
+  }
+
+  function coordinates(event) {
+    const bounds = canvas.getBoundingClientRect();
+    return { x: (event.clientX - bounds.left) / bounds.width, y: (event.clientY - bounds.top) / bounds.height };
+  }
+
+  function findStar(point) {
+    let nearest = null;
+    let distance = Infinity;
+    for (const star of floatingStars) {
+      const dx = (point.x - star.x) * width;
+      const dy = (point.y - star.y) * height;
+      const current = Math.hypot(dx, dy);
+      if (current < Math.max(14, star.size * 3.2) && current < distance) {
+        nearest = star;
+        distance = current;
+      }
+    }
+    return nearest;
+  }
+
+  function startPointer(event) {
+    if (isMain || (event.button !== undefined && event.button !== 0)) return;
+    event.preventDefault();
+    const point = coordinates(event);
+    pointer = {
+      id: event.pointerId,
+      contactId: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
+      points: [point],
+      position: point,
+      lastPart: performance.now(),
+      hasPart: false,
+    };
+    canvas.setPointerCapture(event.pointerId);
+    const star = findStar(point);
+    if (star) {
+      starDrag = { star, x: point.x, y: point.y, startX: point.x, startY: point.y };
+      return;
+    }
+    sendPart(pointer, point);
+  }
+
+  function movePointer(event) {
+    if (!pointer || event.pointerId !== pointer.id) return;
+    event.preventDefault();
+    const point = coordinates(event);
+    pointer.position = point;
+    if (starDrag) {
+      starDrag.x = point.x;
+      starDrag.y = point.y;
+      return;
+    }
+    const previous = pointer.points[pointer.points.length - 1];
+    const distance = Math.hypot((point.x - previous.x) * width, (point.y - previous.y) * height);
+    if (distance >= 12) {
+      pointer.points.push(point);
+      if (pointer.points.length > 24) pointer.points.shift();
+    }
+    if (performance.now() - pointer.lastPart > 75) {
+      sendPart(pointer, point);
+    }
+    if (performance.now() - lastTrailSent >= 70 && pointer.points.length >= 2) {
+      const points = pointer.points.slice(-8);
+      receiveTrail(points);
+      send({ type: "trail", points });
+      pointer.points = [point];
+      lastTrailSent = performance.now();
+    }
+  }
+
+  function endPointer(event) {
+    if (!pointer || event.pointerId !== pointer.id) return;
+    const point = coordinates(event);
+    if (pointer.hasPart) {
+      releasePart(pointer.contactId);
+      send({ type: "part-end", contactId: pointer.contactId });
+    }
+    if (!starDrag && pointer.points.length > 1) {
+      const points = pointer.points.slice(-8);
+      receiveTrail(points);
+      send({ type: "trail", points });
+    }
+    if (starDrag) {
+      const star = starDrag.star;
+      const bounds = canvas.getBoundingClientRect();
+      const outside = event.clientX < bounds.left || event.clientX > bounds.right ||
+        event.clientY < bounds.top || event.clientY > bounds.bottom;
+      const moved = Math.hypot(point.x - starDrag.startX, point.y - starDrag.startY) > .035;
+      if (outside && moved) {
+        const transferId = `${clientId}-${Date.now()}-${Math.round(Math.random() * 1e6)}`;
+        const side = point.x < 0 ? "left" : point.x > 1 ? "right" : point.y < 0 ? "top" : "bottom";
+        if (send({ type: "star-transfer", transferId, side, x: star.x, y: star.y })) {
+          const index = floatingStars.indexOf(star);
+          if (index >= 0) floatingStars.splice(index, 1);
+          transfers.set(transferId, { star, x: star.x, y: star.y, index });
+          starDrag = null;
+          pointer = null;
+          return;
+        }
+      }
+      star.x = Math.min(.98, Math.max(.02, point.x));
+      star.y = Math.min(.98, Math.max(.02, point.y));
+      starDrag = null;
+    }
+    pointer = null;
+  }
+
+  canvas.addEventListener("pointerdown", startPointer);
+  canvas.addEventListener("pointermove", movePointer);
+  canvas.addEventListener("pointerup", endPointer);
+  canvas.addEventListener("pointercancel", endPointer);
+  window.addEventListener("resize", resize);
+  resize();
+  connect();
+  requestAnimationFrame(animate);
+})();

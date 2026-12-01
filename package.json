@@ -1,0 +1,12 @@
+{
+  "name": "lumen-tide",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A shared, interactive stream of glowing water and stars.",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.3"
+  }
+}

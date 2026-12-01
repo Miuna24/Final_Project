@@ -1,0 +1,148 @@
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const { randomUUID } = require("node:crypto");
+const { WebSocketServer, WebSocket } = require("ws");
+
+const PORT = Number(process.env.PORT) || 3000;
+const ROOT = __dirname;
+const files = {
+  "/": ["index.html", "text/html; charset=utf-8"],
+  "/main": ["main.html", "text/html; charset=utf-8"],
+  "/styles.css": ["styles.css", "text/css; charset=utf-8"],
+  "/app.js": ["app.js", "text/javascript; charset=utf-8"],
+};
+
+const server = http.createServer((request, response) => {
+  const entry = files[new URL(request.url, "http://localhost").pathname];
+  if (!entry) {
+    response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    response.end("Not found");
+    return;
+  }
+
+  fs.readFile(path.join(ROOT, entry[0]), (error, content) => {
+    if (error) {
+      console.error(`Unable to read ${entry[0]}:`, error);
+      response.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+      response.end("Unable to load the page");
+      return;
+    }
+
+    response.writeHead(200, {
+      "Content-Type": entry[1],
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    });
+    response.end(content);
+  });
+});
+
+const sockets = new Map();
+const webSockets = new WebSocketServer({ server, maxPayload: 4096 });
+let nextRecipient = 0;
+
+function send(socket, message) {
+  if (socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify(message));
+  }
+}
+
+function broadcast(message, exceptId, secondExceptId) {
+  for (const [id, socket] of sockets) {
+    if (id !== exceptId && id !== secondExceptId) send(socket, message);
+  }
+}
+
+function isUnit(value) {
+  return Number.isFinite(value) && value >= 0 && value <= 1;
+}
+
+function validPoint(point) {
+  return point && isUnit(point.x) && isUnit(point.y);
+}
+
+function handleMessage(id, socket, message) {
+  if (!message || typeof message !== "object") return;
+
+  if (message.type === "part" && validPoint(message)) {
+    const contactId = typeof message.contactId === "string" && message.contactId.length <= 80
+      ? message.contactId
+      : "default";
+    broadcast({ type: "part", contactId: `${id}:${contactId}`, x: message.x, y: message.y }, id);
+    return;
+  }
+
+  if (message.type === "part-end") {
+    const contactId = typeof message.contactId === "string" && message.contactId.length <= 80
+      ? message.contactId
+      : "default";
+    broadcast({ type: "part-end", contactId: `${id}:${contactId}` }, id);
+    return;
+  }
+
+  if (message.type === "trail" && Array.isArray(message.points) &&
+      message.points.length > 0 && message.points.length <= 24 &&
+      message.points.every(validPoint)) {
+    broadcast({ type: "trail", points: message.points }, id);
+    return;
+  }
+
+  if (message.type !== "star-transfer" || !validPoint(message) ||
+      typeof message.transferId !== "string" || message.transferId.length > 80 ||
+      !["left", "right", "top", "bottom"].includes(message.side)) return;
+
+  const recipients = [...sockets.entries()].filter(
+    ([recipientId, recipientSocket]) =>
+      recipientId !== id && recipientSocket.readyState === WebSocket.OPEN,
+  );
+  if (recipients.length === 0) {
+    send(socket, { type: "transfer-result", transferId: message.transferId, sent: false });
+    return;
+  }
+
+  const [recipientId, recipientSocket] = recipients[nextRecipient % recipients.length];
+  nextRecipient += 1;
+  send(recipientSocket, {
+    type: "star-arrival",
+    side: message.side,
+  });
+  send(socket, {
+    type: "transfer-result",
+    transferId: message.transferId,
+    sent: true,
+  });
+  broadcast({ type: "star-transferred" }, id, recipientId);
+}
+
+webSockets.on("connection", (socket) => {
+  const id = randomUUID();
+  sockets.set(id, socket);
+  send(socket, { type: "welcome", id, participants: sockets.size });
+  broadcast({ type: "participants", count: sockets.size });
+
+  socket.on("message", (data) => {
+    try {
+      handleMessage(id, socket, JSON.parse(data.toString()));
+    } catch (error) {
+      if (error instanceof SyntaxError) {
+        console.warn("Ignored malformed participant message.");
+        return;
+      }
+      console.error("Unable to handle participant message:", error);
+    }
+  });
+
+  socket.on("close", () => {
+    sockets.delete(id);
+    broadcast({ type: "participants", count: sockets.size });
+  });
+
+  socket.on("error", (error) => {
+    console.error("Participant connection error:", error.message);
+  });
+});
+
+server.listen(PORT, "0.0.0.0", () => {
+  console.log(`Lumen Tide is flowing at http://localhost:${PORT}`);
+});
