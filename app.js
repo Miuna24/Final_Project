@@ -182,7 +182,7 @@
   }
 
   function updateParts(delta) {
-    const easing = 1 - Math.exp(-delta / (isMain ? 90 : 65));
+    const easing = 1 - Math.exp(-delta / (isMain ? 55 : 65));
     for (const part of parts.values()) {
       part.x += (part.targetX - part.x) * easing;
       part.y += (part.targetY - part.y) * easing;
@@ -203,7 +203,7 @@
       const radiusY = Math.max(55, Math.min(150, height * .11));
       if (Math.abs(offsetX) > radiusX * 2.8 || Math.abs(offsetY) > radiusY * 4) continue;
 
-      const offsetJitter = Math.sin(lineIndex * 1.7) * radiusX * .035;
+      const offsetJitter = Math.sin(lineIndex * 1.7) * radiusX * .015;
       const side = Math.tanh((offsetX + offsetJitter) / (radiusX * .22));
       const crossSection = Math.exp(-.5 * (offsetX / radiusX) ** 2);
       const verticalFlow = offsetY < 0
@@ -253,9 +253,9 @@
       const phase = line * .61;
       const edgeWeight = Math.max(.3, 1 - Math.abs(side) * .48);
       const amplitude = isMain
-        ? 7 + energy * 12 + (line % 9) * 1.1
+        ? 4 + energy * 4 + (line % 9) * .45
         : 10 + (line % 9) * 1.4;
-      const frequency = isMain ? 3.2 + energy * .8 : 6.4;
+      const frequency = isMain ? 2.2 + energy * .25 : 6.4;
       const hue = isMain
         ? (surgeHue + Math.sin(time * .0002 + progress * 14) * (35 + energy * 52) + line * .42 + 360) % 360
         : 196 + Math.sin(time * .00012 + line * .1) * 5 + progress * 8;
@@ -265,10 +265,10 @@
         const y = (step / verticalSteps) * height;
         const depth = y / height;
         const wave = Math.sin(depth * frequency * Math.PI + time * (.00035 + energy * .00025) + phase) * amplitude;
-        const eddy = Math.sin(depth * (isMain ? 9 + energy * 2 : 17) - time * .0008 + phase * 1.7) *
-          (isMain ? 1.5 + energy * 3 : 2.4);
+        const eddy = Math.sin(depth * (isMain ? 6 + energy : 17) - time * .0008 + phase * 1.7) *
+          (isMain ? .6 + energy * .7 : 2.4);
         const crossCurrent = isMain
-          ? Math.sin(depth * 5 + time * .00032 + line * .09) * energy * 4
+          ? Math.sin(depth * 5 + time * .00032 + line * .09) * energy * 1.25
           : Math.sin(depth * 9 + time * .00055 + phase) * 2;
         const x = base + (wave + eddy + crossCurrent) * edgeWeight +
           currentParting(base, y, time, line);
@@ -283,7 +283,7 @@
         : (highlight ? .58 : .25);
       context.lineWidth = highlight ? (isMain ? 1.25 + energy * 1.1 : 1.1) : 1;
       context.strokeStyle = `hsla(${hue}, ${isMain ? 96 : 92}%, ${lightness}%, ${alpha})`;
-      context.shadowBlur = highlight ? (isMain ? 10 + energy * 24 : 9) : 0;
+      context.shadowBlur = highlight ? (isMain ? 8 + energy * 10 : 9) : 0;
       context.shadowColor = isMain
         ? `hsla(${hue}, 100%, 65%, ${.5 + energy * .4})`
         : "rgba(105, 202, 255, .9)";
@@ -670,7 +670,7 @@
       pointer.points.push(point);
       if (pointer.points.length > 24) pointer.points.shift();
     }
-    if (performance.now() - pointer.lastPart > 75) {
+    if (performance.now() - pointer.lastPart > 45) {
       sendPart(pointer, point);
     }
     if (performance.now() - lastTrailSent >= 70 && pointer.points.length >= 2) {
