@@ -2,9 +2,43 @@
   const canvas = document.querySelector("#water");
   const context = canvas.getContext("2d");
   const quoteOverlay = document.querySelector("#quote-overlay");
+  const shapeSource = document.querySelector("#shape-source");
   const shapeTokens = document.querySelectorAll(".shape-token");
+  const floatingStarArtwork = document.querySelectorAll(".floating-star-art");
   const isMain = document.body.dataset.mode === "main";
   const random = (min, max) => min + Math.random() * (max - min);
+
+  if (floatingStarArtwork.length > 0) {
+    const source = new Image();
+    source.onload = () => {
+      const artworkCanvas = document.createElement("canvas");
+      artworkCanvas.width = 512;
+      artworkCanvas.height = 512;
+      const artworkContext = artworkCanvas.getContext("2d", { willReadFrequently: true });
+      if (!artworkContext) {
+        console.error("Could not prepare floating star artwork: 2D canvas is unavailable.");
+        return;
+      }
+
+      artworkContext.drawImage(source, 0, 0, artworkCanvas.width, artworkCanvas.height);
+      const imageData = artworkContext.getImageData(0, 0, artworkCanvas.width, artworkCanvas.height);
+      for (let i = 0; i < imageData.data.length; i += 4) {
+        const red = imageData.data[i];
+        const green = imageData.data[i + 1];
+        const blue = imageData.data[i + 2];
+        const chroma = (Math.max(red, green, blue) - Math.min(red, green, blue)) / 255;
+        const alpha = Math.max(0, Math.min(1, (chroma - .035) / .6));
+        imageData.data[i + 3] = Math.round(imageData.data[i + 3] * alpha);
+      }
+      artworkContext.putImageData(imageData, 0, 0);
+      const transparentArtwork = artworkCanvas.toDataURL("image/png");
+      floatingStarArtwork.forEach((image) => {
+        image.src = transparentArtwork;
+      });
+    };
+    source.onerror = () => console.error("Could not load floating star artwork.");
+    source.src = floatingStarArtwork[0].src;
+  }
 
   if (quoteOverlay) {
     quoteOverlay.addEventListener("click", () => {
@@ -29,6 +63,7 @@
   const parts = new Map();
   const bursts = [];
   const floatingStars = [];
+  const shapeMorphs = new WeakMap();
   const transfers = new Map();
 
   function resize() {
@@ -68,6 +103,7 @@
     const y = (bounds.top + bounds.height / 2) / height;
     button.disabled = true;
     button.classList.add("is-transforming");
+    shapeMorphs.set(button, performance.now());
 
     const finishTransform = () => {
       button.remove();
@@ -346,6 +382,32 @@
     }
   }
 
+  function drawShapeTokens(time) {
+    if (isMain || !shapeSource || shapeSource.readyState < 2) return;
+
+    context.save();
+    context.globalCompositeOperation = "screen";
+    for (const button of shapeTokens) {
+      const bounds = button.getBoundingClientRect();
+      const morphStarted = shapeMorphs.get(button);
+      const progress = morphStarted === undefined
+        ? 0
+        : Math.min(1, (time - morphStarted) / 820);
+      const scale = 1 - progress * .88;
+      const drawWidth = bounds.width * scale;
+      const drawHeight = bounds.height * scale;
+      context.globalAlpha = 1 - progress;
+      context.drawImage(
+        shapeSource,
+        bounds.left + (bounds.width - drawWidth) / 2,
+        bounds.top + (bounds.height - drawHeight) / 2,
+        drawWidth,
+        drawHeight,
+      );
+    }
+    context.restore();
+  }
+
   function drawDraggedStar(time) {
     if (!isMain && starDrag) {
       drawStar(starDrag.x * width, starDrag.y * height, starDrag.star.size * 1.25, time * .001, 1, "#c8f2ff");
@@ -364,6 +426,7 @@
     updateParts(delta);
     context.clearRect(0, 0, width, height);
     drawWater(time);
+    drawShapeTokens(time);
     drawStars(time, delta);
     drawPartRings(time);
     drawBursts(time);

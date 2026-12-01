@@ -11,30 +11,41 @@
   </head>
   <body data-mode="participant">
     <canvas id="water" aria-label="Interactive glowing water"></canvas>
+    <video id="shape-source" class="shape-video-source" src="/Exercise5_Part1.mp4" muted autoplay loop playsinline preload="auto" aria-hidden="true"></video>
     <div class="shape-field">
       <button class="shape-token shape-token--one" type="button" aria-label="Transform floating shape into a star">
-        <video src="/Exercise5_Part1.mp4" muted autoplay loop playsinline preload="auto" aria-hidden="true"></video>
         <svg class="shape-token-star" viewBox="0 0 100 100" aria-hidden="true">
           <path d="M50 4 61 36 96 36 68 57 79 92 50 71 21 92 32 57 4 36 39 36Z"></path>
         </svg>
       </button>
       <button class="shape-token shape-token--two" type="button" aria-label="Transform floating shape into a star">
-        <video src="/Exercise5_Part1.mp4" muted autoplay loop playsinline preload="auto" aria-hidden="true"></video>
         <svg class="shape-token-star" viewBox="0 0 100 100" aria-hidden="true">
           <path d="M50 4 61 36 96 36 68 57 79 92 50 71 21 92 32 57 4 36 39 36Z"></path>
         </svg>
       </button>
       <button class="shape-token shape-token--three" type="button" aria-label="Transform floating shape into a star">
-        <video src="/Exercise5_Part1.mp4" muted autoplay loop playsinline preload="auto" aria-hidden="true"></video>
+        <svg class="shape-token-star" viewBox="0 0 100 100" aria-hidden="true">
+          <path d="M50 4 61 36 96 36 68 57 79 92 50 71 21 92 32 57 4 36 39 36Z"></path>
+        </svg>
+      </button>
+      <button class="shape-token shape-token--four" type="button" aria-label="Transform floating shape into a star">
+        <svg class="shape-token-star" viewBox="0 0 100 100" aria-hidden="true">
+          <path d="M50 4 61 36 96 36 68 57 79 92 50 71 21 92 32 57 4 36 39 36Z"></path>
+        </svg>
+      </button>
+      <button class="shape-token shape-token--five" type="button" aria-label="Transform floating shape into a star">
         <svg class="shape-token-star" viewBox="0 0 100 100" aria-hidden="true">
           <path d="M50 4 61 36 96 36 68 57 79 92 50 71 21 92 32 57 4 36 39 36Z"></path>
         </svg>
       </button>
     </div>
+    <img class="floating-star-art floating-star-art--one" src="/Stars.jpg" alt="" aria-hidden="true">
+    <img class="floating-star-art floating-star-art--two" src="/Stars.jpg" alt="" aria-hidden="true">
+    <img class="floating-star-art floating-star-art--three" src="/Stars.jpg" alt="" aria-hidden="true">
     <button id="quote-overlay" class="quote-overlay" type="button" aria-label="Dismiss quotation">
       <span class="quote-content">
-        <span class="quote-text">“Water is the driving force of all nature.”</span>
-        <span class="quote-author">— Leonardo da Vinci</span>
+        <span class="quote-text">“For my part I know nothing with any certainty, but the sight of the stars makes me dream”</span>
+        <span class="quote-author">— Vincent van Gogh</span>
       </span>
     </button>
   </body>

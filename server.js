@@ -12,6 +12,7 @@ const files = {
   "/styles.css": ["styles.css", "text/css; charset=utf-8"],
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
   "/Exercise5_Part1.mp4": ["Exercise5_Part1.mp4", "video/mp4"],
+  "/Stars.jpg": ["Stars.jpg", "image/jpeg"],
 };
 
 const server = http.createServer((request, response) => {
@@ -32,7 +33,7 @@ const server = http.createServer((request, response) => {
 
     const headers = {
       "Content-Type": entry[1],
-      "Cache-Control": "no-store",
+      "Cache-Control": entry[1] === "image/jpeg" ? "public, max-age=3600" : "no-store",
       "X-Content-Type-Options": "nosniff",
     };
     if (entry[1] === "video/mp4") {
