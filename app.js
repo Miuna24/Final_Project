@@ -3,10 +3,22 @@
   const context = canvas.getContext("2d");
   const quoteOverlay = document.querySelector("#quote-overlay");
   const shapeSource = document.querySelector("#shape-source");
+  const shapeFrameCanvas = shapeSource ? document.createElement("canvas") : null;
+  if (shapeFrameCanvas) {
+    shapeFrameCanvas.width = 320;
+    shapeFrameCanvas.height = 180;
+  }
+  const shapeFrameContext = shapeFrameCanvas
+    ? shapeFrameCanvas.getContext("2d", { willReadFrequently: true })
+    : null;
+  if (shapeFrameCanvas && !shapeFrameContext) {
+    console.error("Could not prepare the floating video shapes: 2D canvas is unavailable.");
+  }
   const shapeTokens = document.querySelectorAll(".shape-token");
   const floatingStarArtwork = document.querySelectorAll(".floating-star-art");
   const isMain = document.body.dataset.mode === "main";
   const random = (min, max) => min + Math.random() * (max - min);
+  let shapeFrameTime = -1;
 
   if (floatingStarArtwork.length > 0) {
     const source = new Image();
@@ -382,11 +394,36 @@
     }
   }
 
+  function updateTransparentShapeFrame() {
+    if (!shapeFrameContext || !shapeSource || shapeSource.readyState < 2) return false;
+    if (shapeFrameTime === shapeSource.currentTime) return true;
+
+    shapeFrameContext.drawImage(shapeSource, 0, 0, shapeFrameCanvas.width, shapeFrameCanvas.height);
+    const imageData = shapeFrameContext.getImageData(0, 0, shapeFrameCanvas.width, shapeFrameCanvas.height);
+    for (let i = 0; i < imageData.data.length; i += 4) {
+      const brightness = Math.max(imageData.data[i], imageData.data[i + 1], imageData.data[i + 2]);
+      const alpha = Math.max(0, Math.min(1, (brightness - 12) / 243));
+      imageData.data[i + 3] = Math.round(alpha * 255);
+      if (alpha === 0) {
+        imageData.data[i] = 0;
+        imageData.data[i + 1] = 0;
+        imageData.data[i + 2] = 0;
+      } else {
+        imageData.data[i] = Math.min(255, Math.round(imageData.data[i] / alpha));
+        imageData.data[i + 1] = Math.min(255, Math.round(imageData.data[i + 1] / alpha));
+        imageData.data[i + 2] = Math.min(255, Math.round(imageData.data[i + 2] / alpha));
+      }
+    }
+    shapeFrameContext.putImageData(imageData, 0, 0);
+    shapeFrameTime = shapeSource.currentTime;
+    return true;
+  }
+
   function drawShapeTokens(time) {
-    if (isMain || !shapeSource || shapeSource.readyState < 2) return;
+    if (isMain || !updateTransparentShapeFrame()) return;
 
     context.save();
-    context.globalCompositeOperation = "screen";
+    context.globalCompositeOperation = "source-over";
     for (const button of shapeTokens) {
       const bounds = button.getBoundingClientRect();
       const morphStarted = shapeMorphs.get(button);
@@ -398,7 +435,7 @@
       const drawHeight = bounds.height * scale;
       context.globalAlpha = 1 - progress;
       context.drawImage(
-        shapeSource,
+        shapeFrameCanvas,
         bounds.left + (bounds.width - drawWidth) / 2,
         bounds.top + (bounds.height - drawHeight) / 2,
         drawWidth,
