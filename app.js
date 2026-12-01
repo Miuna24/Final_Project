@@ -86,6 +86,14 @@
     return Math.max(1, participantCount - (isMain ? 1 : 0));
   }
 
+  function activeTouches(time) {
+    let count = 0;
+    for (const part of parts.values()) {
+      if (part.releasedAt === null && time - part.updated <= 450) count += 1;
+    }
+    return count;
+  }
+
   function stir(amount) {
     if (isMain) activity = Math.min(1, activity + amount);
   }
@@ -97,10 +105,18 @@
 
   function partFade(part, time) {
     if (part.releasedAt !== null) {
-      return Math.max(0, 1 - (time - part.releasedAt) / 420);
+      return 1 - smoothStep((time - part.releasedAt) / 420);
     }
     const idle = time - part.updated - 450;
-    return idle > 0 ? Math.max(0, 1 - idle / 500) : 1;
+    return idle > 0 ? 1 - smoothStep(idle / 500) : 1;
+  }
+
+  function updateParts(delta) {
+    const easing = 1 - Math.exp(-delta / (isMain ? 90 : 65));
+    for (const part of parts.values()) {
+      part.x += (part.targetX - part.x) * easing;
+      part.y += (part.targetY - part.y) * easing;
+    }
   }
 
   function currentParting(x, y, time, lineIndex) {
@@ -117,7 +133,8 @@
       const radiusY = Math.max(55, Math.min(150, height * .11));
       if (Math.abs(offsetX) > radiusX * 2.8 || Math.abs(offsetY) > radiusY * 4) continue;
 
-      const side = Math.sign(offsetX) || (lineIndex % 2 === 0 ? -1 : 1);
+      const offsetJitter = Math.sin(lineIndex * 1.7) * radiusX * .035;
+      const side = Math.tanh((offsetX + offsetJitter) / (radiusX * .22));
       const crossSection = Math.exp(-.5 * (offsetX / radiusX) ** 2);
       const verticalFlow = offsetY < 0
         ? smoothStep((offsetY + radiusY * 2) / (radiusY * 2))
@@ -129,12 +146,13 @@
 
   function drawWater(time) {
     const center = width * .5;
-    const energy = isMain ? activity : 0;
+    const energy = isMain ? Math.min(1, activity + activeTouches(time) * .15) : 0;
     const flowWidth = width * (isMain ? 1.22 : 1.18);
     const density = Math.max(
       isMain ? 108 : 88,
       Math.min(isMain ? 240 : 180, Math.round(width / (isMain ? 7 : 8))),
     );
+    const verticalSteps = Math.max(56, Math.min(140, Math.ceil(height / 8)));
     const surgeHue = (194 + Math.sin(time * .00017) * 55 + energy * 105 + 360) % 360;
     const glow = context.createRadialGradient(
       center + Math.sin(time * .00019) * width * .18,
@@ -165,22 +183,22 @@
       const phase = line * .61;
       const edgeWeight = Math.max(.3, 1 - Math.abs(side) * .48);
       const amplitude = isMain
-        ? 10 + energy * 58 + (line % 9) * 1.5
+        ? 7 + energy * 12 + (line % 9) * 1.1
         : 10 + (line % 9) * 1.4;
-      const frequency = isMain ? 7 + energy * 8 : 6.4;
+      const frequency = isMain ? 3.2 + energy * .8 : 6.4;
       const hue = isMain
         ? (surgeHue + Math.sin(time * .0002 + progress * 14) * (35 + energy * 52) + line * .42 + 360) % 360
         : 196 + Math.sin(time * .00012 + line * .1) * 5 + progress * 8;
 
       context.beginPath();
-      for (let step = 0; step <= 42; step += 1) {
-        const y = (step / 42) * height;
+      for (let step = 0; step <= verticalSteps; step += 1) {
+        const y = (step / verticalSteps) * height;
         const depth = y / height;
-        const wave = Math.sin(depth * frequency * Math.PI + time * (.00042 + energy * .00075) + phase) * amplitude;
-        const eddy = Math.sin(depth * (isMain ? 19 + energy * 17 : 17) - time * .0011 + phase * 1.7) *
-          (isMain ? 2 + energy * 29 : 2.4);
+        const wave = Math.sin(depth * frequency * Math.PI + time * (.00035 + energy * .00025) + phase) * amplitude;
+        const eddy = Math.sin(depth * (isMain ? 9 + energy * 2 : 17) - time * .0008 + phase * 1.7) *
+          (isMain ? 1.5 + energy * 3 : 2.4);
         const crossCurrent = isMain
-          ? Math.sin(depth * 10 + time * .00054 + line * .09) * energy * 28
+          ? Math.sin(depth * 5 + time * .00032 + line * .09) * energy * 4
           : Math.sin(depth * 9 + time * .00055 + phase) * 2;
         const x = base + (wave + eddy + crossCurrent) * edgeWeight +
           currentParting(base, y, time, line);
@@ -321,6 +339,7 @@
     } else if (pointer && pointer.hasPart && time - pointer.lastPart > 180) {
       sendPart(pointer, pointer.position);
     }
+    updateParts(delta);
     context.clearRect(0, 0, width, height);
     drawStars(time, delta);
     drawWater(time);
@@ -359,12 +378,22 @@
     if (!parts.has(contactId) && parts.size >= 32) {
       parts.delete(parts.keys().next().value);
     }
-    parts.set(contactId, {
-      x,
-      y,
-      updated: now,
-      releasedAt: null,
-    });
+    const part = parts.get(contactId);
+    if (part) {
+      part.targetX = x;
+      part.targetY = y;
+      part.updated = now;
+      part.releasedAt = null;
+    } else {
+      parts.set(contactId, {
+        x,
+        y,
+        targetX: x,
+        targetY: y,
+        updated: now,
+        releasedAt: null,
+      });
+    }
   }
 
   function sendPart(activePointer, point) {
@@ -386,7 +415,7 @@
   }
 
   function receiveTrail(points) {
-    stir(.025 + Math.min(points.length, 8) * .003 + Math.min(activeParticipants(), 16) * .004);
+    stir(.01 + Math.min(points.length, 8) * .0015 + Math.min(activeParticipants(), 16) * .001);
     if (isMain) return;
 
     const sparks = [];
@@ -421,8 +450,15 @@
       return;
     }
     if (message.type === "part") {
+      const previous = parts.get(message.contactId);
+      const movement = previous
+        ? Math.hypot(
+          (message.x - previous.targetX) * width,
+          (message.y - previous.targetY) * height,
+        ) / Math.max(width, height)
+        : 1;
       receivePart(message.contactId, message.x, message.y);
-      stir(.055 + Math.min(activeParticipants(), 16) * .004);
+      stir(previous ? Math.min(.035, movement * .55) : .14);
       return;
     }
     if (message.type === "part-end") {
