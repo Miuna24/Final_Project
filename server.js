@@ -11,6 +11,7 @@ const files = {
   "/main": ["main.html", "text/html; charset=utf-8"],
   "/styles.css": ["styles.css", "text/css; charset=utf-8"],
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
+  "/Exercise5_Part1.mp4": ["Exercise5_Part1.mp4", "video/mp4"],
 };
 
 const server = http.createServer((request, response) => {
@@ -29,11 +30,45 @@ const server = http.createServer((request, response) => {
       return;
     }
 
-    response.writeHead(200, {
+    const headers = {
       "Content-Type": entry[1],
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
-    });
+    };
+    if (entry[1] === "video/mp4") {
+      headers["Accept-Ranges"] = "bytes";
+      if (request.headers.range) {
+        const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range);
+        if (!range || (range[1] === "" && range[2] === "")) {
+          response.writeHead(416, { "Content-Range": `bytes */${content.length}` });
+          response.end();
+          return;
+        }
+
+        const start = range[1] === ""
+          ? Math.max(0, content.length - Number(range[2]))
+          : Number(range[1]);
+        const requestedEnd = range[2] === "" ? content.length - 1 : Number(range[2]);
+        if (!Number.isSafeInteger(start) || !Number.isSafeInteger(requestedEnd) ||
+            start < 0 || start >= content.length || requestedEnd < start) {
+          response.writeHead(416, { "Content-Range": `bytes */${content.length}` });
+          response.end();
+          return;
+        }
+
+        const end = Math.min(requestedEnd, content.length - 1);
+        response.writeHead(206, {
+          ...headers,
+          "Content-Range": `bytes ${start}-${end}/${content.length}`,
+          "Content-Length": end - start + 1,
+        });
+        response.end(content.subarray(start, end + 1));
+        return;
+      }
+      headers["Content-Length"] = content.length;
+    }
+
+    response.writeHead(200, headers);
     response.end(content);
   });
 });

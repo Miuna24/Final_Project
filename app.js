@@ -2,6 +2,7 @@
   const canvas = document.querySelector("#water");
   const context = canvas.getContext("2d");
   const quoteOverlay = document.querySelector("#quote-overlay");
+  const shapeTokens = document.querySelectorAll(".shape-token");
   const isMain = document.body.dataset.mode === "main";
   const random = (min, max) => min + Math.random() * (max - min);
 
@@ -54,10 +55,31 @@
       phase: random(0, Math.PI * 2),
       speed: random(.08, .22),
       drift: random(-.004, .004),
-      brightness: random(.42, .95),
+      brightness: options.brightness || random(.42, .95),
       hue: options.hue || 201,
       incoming: Boolean(options.incoming),
     };
+  }
+
+  function transformShape(button) {
+    if (button.disabled) return;
+    const bounds = button.getBoundingClientRect();
+    const x = (bounds.left + bounds.width / 2) / width;
+    const y = (bounds.top + bounds.height / 2) / height;
+    button.disabled = true;
+    button.classList.add("is-transforming");
+
+    const finishTransform = () => {
+      button.remove();
+      floatingStars.push(makeStar(x, y, { size: 12, hue: 49, brightness: 1 }));
+    };
+
+    const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 820;
+    window.setTimeout(finishTransform, duration);
+  }
+
+  for (const shapeToken of shapeTokens) {
+    shapeToken.addEventListener("click", () => transformShape(shapeToken));
   }
 
   function drawStar(x, y, radius, rotation, alpha, color) {
@@ -341,8 +363,8 @@
     }
     updateParts(delta);
     context.clearRect(0, 0, width, height);
-    drawStars(time, delta);
     drawWater(time);
+    drawStars(time, delta);
     drawPartRings(time);
     drawBursts(time);
     drawDraggedStar(time);
