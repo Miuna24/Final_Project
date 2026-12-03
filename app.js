@@ -190,15 +190,29 @@
     } catch (error) {
       console.error("Could not read the saved character from this device.", error);
     }
+    characterContinueButton.disabled = true;
     if (isAvatarDataUrl(savedAvatar)) {
       setLocalAvatar(savedAvatar);
-      characterCreator.hidden = true;
-      dismissQuoteOverlay();
-      return;
+      characterDrawingCanvas.style.pointerEvents = "none";
+      characterDrawingCanvas.setAttribute("aria-disabled", "true");
+      const savedImage = new Image();
+      savedImage.addEventListener("load", () => {
+        characterContext.drawImage(savedImage, 0, 0, characterDrawingCanvas.width, characterDrawingCanvas.height);
+        hasCharacterDrawing = true;
+        characterContinueButton.disabled = false;
+        characterDrawingCanvas.style.pointerEvents = "";
+        characterDrawingCanvas.removeAttribute("aria-disabled");
+      }, { once: true });
+      savedImage.addEventListener("error", () => {
+        console.error("Could not load the saved character for editing.");
+        characterDrawingCanvas.style.pointerEvents = "";
+        characterDrawingCanvas.removeAttribute("aria-disabled");
+      }, { once: true });
+      savedImage.src = savedAvatar;
+    } else if (savedAvatar !== null) {
+      console.warn("The saved character was invalid; draw a new one to continue.");
     }
-    if (savedAvatar !== null) console.warn("The saved character was invalid; draw a new one to continue.");
 
-    characterContinueButton.disabled = true;
     characterDrawingCanvas.addEventListener("pointerdown", (event) => {
       event.preventDefault();
       characterPointerId = event.pointerId;
