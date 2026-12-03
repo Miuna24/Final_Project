@@ -622,7 +622,7 @@
           y: point.y,
           dx: Math.cos(angle) * speed,
           dy: Math.sin(angle) * speed,
-          size: random(2, 5),
+          size: random(4, 8),
           phase: random(0, Math.PI),
           alpha: random(.5, 1),
           color: Math.random() > .2 ? "#b9eaff" : "#e4f7ff",
