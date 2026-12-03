@@ -76,7 +76,6 @@
   let audioMasterGain = null;
   let ambientGain = null;
   let lastAmbientUpdate = 0;
-  let lastBellAt = 0;
   const parts = new Map();
   const bursts = [];
   const floatingStars = [];
@@ -239,47 +238,6 @@
     });
   }
 
-  function playGlowingString(intensity, x, y, hue) {
-    if (!audioContext || audioContext.state !== "running" || intensity < .12) return;
-    const time = performance.now();
-    if (time - lastBellAt < 240) return;
-    lastBellAt = time;
-
-    const notes = [523.25, 587.33, 659.25, 783.99, 880];
-    const positionX = Math.max(0, Math.min(.999, x));
-    const positionY = Math.max(0, Math.min(1, y));
-    const colorStep = Math.floor((hue - 190) / 30);
-    const noteIndex = (Math.floor(positionX * notes.length) + colorStep + notes.length * 4) % notes.length;
-    const frequency = notes[noteIndex] *
-      (1.08 - positionY * .16) * (1 + intensity * .12);
-    const now = audioContext.currentTime;
-    const envelope = audioContext.createGain();
-    envelope.gain.setValueAtTime(.0001, now);
-    envelope.gain.exponentialRampToValueAtTime(.06 + intensity * .04, now + .012);
-    envelope.gain.exponentialRampToValueAtTime(.0001, now + 1.35);
-
-    if (typeof audioContext.createStereoPanner === "function") {
-      const panner = audioContext.createStereoPanner();
-      panner.pan.setValueAtTime(positionX * 2 - 1, now);
-      envelope.connect(panner);
-      panner.connect(audioMasterGain);
-    } else {
-      envelope.connect(audioMasterGain);
-    }
-
-    for (const [ratio, level] of [[1, 1], [2.76, .24], [5.4, .08]]) {
-      const oscillator = audioContext.createOscillator();
-      const partialGain = audioContext.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(frequency * ratio, now);
-      partialGain.gain.value = level;
-      oscillator.connect(partialGain);
-      partialGain.connect(envelope);
-      oscillator.start(now);
-      oscillator.stop(now + 1.4);
-    }
-  }
-
   function smoothStep(value) {
     const t = Math.max(0, Math.min(1, value));
     return t * t * (3 - 2 * t);
@@ -334,7 +292,6 @@
       isMain ? 108 : 88,
       Math.min(isMain ? 240 : 180, Math.round(width / (isMain ? 7 : 8))),
     );
-    const soundingString = Math.floor(time / 360) % Math.ceil(density / 5);
     const verticalSteps = Math.max(56, Math.min(140, Math.ceil(height / 8)));
     const surgeHue = (194 + Math.sin(time * .00017) * 55 + energy * 105 + 360) % 360;
     const glow = context.createRadialGradient(
@@ -401,9 +358,6 @@
         ? `hsla(${hue}, 100%, 65%, ${.5 + energy * .4})`
         : "rgba(105, 202, 255, .9)";
       context.stroke();
-      if (isMain && highlight && line === soundingString * 5) {
-        playGlowingString(energy, progress, (time * .00012 + progress) % 1, hue);
-      }
     }
     context.shadowBlur = 0;
 
