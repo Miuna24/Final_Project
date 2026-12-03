@@ -72,9 +72,15 @@
   let starDrag = null;
   let participantCount = 1;
   let activity = 0;
+  let audioContext = null;
+  let audioMasterGain = null;
+  let ambientGain = null;
+  let lastAmbientUpdate = 0;
+  let lastBellAt = 0;
   const parts = new Map();
   const bursts = [];
   const floatingStars = [];
+  const ambientOscillators = [];
   const shapeMorphs = new WeakMap();
   const transfers = new Map();
 
@@ -166,6 +172,111 @@
 
   function stir(amount) {
     if (isMain) activity = Math.min(1, activity + amount);
+  }
+
+  function removeAudioActivationListeners() {
+    window.removeEventListener("pointerdown", activateAudio);
+    window.removeEventListener("keydown", activateAudio);
+  }
+
+  function activateAudio() {
+    if (!isMain) return;
+    if (!audioContext) {
+      const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextConstructor) {
+        console.error("Atmospheric audio is unavailable: Web Audio is not supported.");
+        removeAudioActivationListeners();
+        return;
+      }
+
+      try {
+        audioContext = new AudioContextConstructor();
+      } catch (error) {
+        console.error("Could not initialize atmospheric audio.", error);
+        return;
+      }
+
+      audioMasterGain = audioContext.createGain();
+      audioMasterGain.gain.value = .42;
+      audioMasterGain.connect(audioContext.destination);
+      ambientGain = audioContext.createGain();
+      ambientGain.gain.value = .0001;
+      ambientGain.connect(audioMasterGain);
+
+      for (const [frequency, level] of [[110, .55], [164.81, .3], [220, .15]]) {
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = frequency;
+        gain.gain.value = level;
+        oscillator.connect(gain);
+        gain.connect(ambientGain);
+        oscillator.start();
+        ambientOscillators.push(oscillator);
+      }
+    }
+
+    if (audioContext.state === "running") {
+      removeAudioActivationListeners();
+      return;
+    }
+    audioContext.resume().then(
+      removeAudioActivationListeners,
+      (error) => console.error("Could not start atmospheric audio.", error),
+    );
+  }
+
+  function updateAmbientAudio(time) {
+    if (!audioContext || audioContext.state !== "running" || time - lastAmbientUpdate < 100) return;
+    lastAmbientUpdate = time;
+    const energy = Math.min(1, activity + activeTouches(time) * .1);
+    const now = audioContext.currentTime;
+    ambientGain.gain.setTargetAtTime(.022 + energy * .016, now, .35);
+    const pitchShift = 1 + energy * .035;
+    const baseFrequencies = [110, 164.81, 220];
+    ambientOscillators.forEach((oscillator, index) => {
+      oscillator.frequency.setTargetAtTime(baseFrequencies[index] * pitchShift, now, .45);
+    });
+  }
+
+  function playGlassBell(speed, x, y) {
+    if (!audioContext || audioContext.state !== "running" || speed < .025) return;
+    const time = performance.now();
+    if (time - lastBellAt < 240) return;
+    lastBellAt = time;
+
+    const notes = [523.25, 587.33, 659.25, 783.99, 880];
+    const positionX = Math.max(0, Math.min(.999, x));
+    const positionY = Math.max(0, Math.min(1, y));
+    const intensity = Math.min(1, speed / 1.4);
+    const frequency = notes[Math.floor(positionX * notes.length)] *
+      (1.08 - positionY * .16) * (1 + intensity * .12);
+    const now = audioContext.currentTime;
+    const envelope = audioContext.createGain();
+    envelope.gain.setValueAtTime(.0001, now);
+    envelope.gain.exponentialRampToValueAtTime(.018 + intensity * .018, now + .012);
+    envelope.gain.exponentialRampToValueAtTime(.0001, now + 1.35);
+
+    if (typeof audioContext.createStereoPanner === "function") {
+      const panner = audioContext.createStereoPanner();
+      panner.pan.setValueAtTime(positionX * 2 - 1, now);
+      envelope.connect(panner);
+      panner.connect(audioMasterGain);
+    } else {
+      envelope.connect(audioMasterGain);
+    }
+
+    for (const [ratio, level] of [[1, 1], [2.76, .24], [5.4, .08]]) {
+      const oscillator = audioContext.createOscillator();
+      const partialGain = audioContext.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(frequency * ratio, now);
+      partialGain.gain.value = level;
+      oscillator.connect(partialGain);
+      partialGain.connect(envelope);
+      oscillator.start(now);
+      oscillator.stop(now + 1.4);
+    }
   }
 
   function smoothStep(value) {
@@ -457,6 +568,7 @@
     if (isMain) {
       const duration = 1700 + Math.min(activeParticipants(), 20) * 120;
       activity *= Math.exp(-delta / duration);
+      updateAmbientAudio(time);
     } else if (pointer && pointer.hasPart && time - pointer.lastPart > 180) {
       sendPart(pointer, pointer.position);
     }
@@ -574,12 +686,14 @@
     }
     if (message.type === "part") {
       const previous = parts.get(message.contactId);
+      const now = performance.now();
       const movement = previous
         ? Math.hypot(
           (message.x - previous.targetX) * width,
           (message.y - previous.targetY) * height,
         ) / Math.max(width, height)
         : 1;
+      if (previous) playGlassBell(movement * 1000 / Math.max(1, now - previous.updated), message.x, message.y);
       receivePart(message.contactId, message.x, message.y);
       stir(previous ? Math.min(.035, movement * .55) : .14);
       return;
@@ -724,6 +838,10 @@
   canvas.addEventListener("pointerup", endPointer);
   canvas.addEventListener("pointercancel", endPointer);
   window.addEventListener("resize", resize);
+  if (isMain) {
+    window.addEventListener("pointerdown", activateAudio);
+    window.addEventListener("keydown", activateAudio);
+  }
   if (window.visualViewport) {
     window.visualViewport.addEventListener("resize", resize);
   }
