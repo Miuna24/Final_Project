@@ -254,7 +254,7 @@
     const now = audioContext.currentTime;
     const envelope = audioContext.createGain();
     envelope.gain.setValueAtTime(.0001, now);
-    envelope.gain.exponentialRampToValueAtTime(.018 + intensity * .018, now + .012);
+    envelope.gain.exponentialRampToValueAtTime(.06 + intensity * .04, now + .012);
     envelope.gain.exponentialRampToValueAtTime(.0001, now + 1.35);
 
     if (typeof audioContext.createStereoPanner === "function") {
