@@ -229,7 +229,7 @@
   function updateAmbientAudio(time) {
     if (!audioContext || audioContext.state !== "running" || time - lastAmbientUpdate < 100) return;
     lastAmbientUpdate = time;
-    const energy = Math.min(1, activity + activeTouches(time) * .1);
+    const energy = Math.min(1, activity + activeTouches(time) * .15);
     const now = audioContext.currentTime;
     ambientGain.gain.setTargetAtTime(.022 + energy * .016, now, .35);
     const pitchShift = 1 + energy * .035;
@@ -239,8 +239,8 @@
     });
   }
 
-  function playGlassBell(speed, x, y) {
-    if (!audioContext || audioContext.state !== "running" || speed < .025) return;
+  function playGlowingString(intensity, x, y, hue) {
+    if (!audioContext || audioContext.state !== "running" || intensity < .12) return;
     const time = performance.now();
     if (time - lastBellAt < 240) return;
     lastBellAt = time;
@@ -248,8 +248,9 @@
     const notes = [523.25, 587.33, 659.25, 783.99, 880];
     const positionX = Math.max(0, Math.min(.999, x));
     const positionY = Math.max(0, Math.min(1, y));
-    const intensity = Math.min(1, speed / 1.4);
-    const frequency = notes[Math.floor(positionX * notes.length)] *
+    const colorStep = Math.floor((hue - 190) / 30);
+    const noteIndex = (Math.floor(positionX * notes.length) + colorStep + notes.length * 4) % notes.length;
+    const frequency = notes[noteIndex] *
       (1.08 - positionY * .16) * (1 + intensity * .12);
     const now = audioContext.currentTime;
     const envelope = audioContext.createGain();
@@ -333,6 +334,7 @@
       isMain ? 108 : 88,
       Math.min(isMain ? 240 : 180, Math.round(width / (isMain ? 7 : 8))),
     );
+    const soundingString = Math.floor(time / 360) % Math.ceil(density / 5);
     const verticalSteps = Math.max(56, Math.min(140, Math.ceil(height / 8)));
     const surgeHue = (194 + Math.sin(time * .00017) * 55 + energy * 105 + 360) % 360;
     const glow = context.createRadialGradient(
@@ -399,6 +401,9 @@
         ? `hsla(${hue}, 100%, 65%, ${.5 + energy * .4})`
         : "rgba(105, 202, 255, .9)";
       context.stroke();
+      if (isMain && highlight && line === soundingString * 5) {
+        playGlowingString(energy, progress, (time * .00012 + progress) % 1, hue);
+      }
     }
     context.shadowBlur = 0;
 
@@ -686,14 +691,12 @@
     }
     if (message.type === "part") {
       const previous = parts.get(message.contactId);
-      const now = performance.now();
       const movement = previous
         ? Math.hypot(
           (message.x - previous.targetX) * width,
           (message.y - previous.targetY) * height,
         ) / Math.max(width, height)
         : 1;
-      if (previous) playGlassBell(movement * 1000 / Math.max(1, now - previous.updated), message.x, message.y);
       receivePart(message.contactId, message.x, message.y);
       stir(previous ? Math.min(.035, movement * .55) : .14);
       return;
