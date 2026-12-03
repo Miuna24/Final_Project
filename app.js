@@ -171,7 +171,6 @@
     window.setTimeout(() => {
       characterCreator.hidden = true;
     }, 450);
-    dismissQuoteOverlay();
     send({ type: "avatar", data });
   }
 
@@ -260,7 +259,6 @@
       });
     });
     characterContinueButton.addEventListener("click", finishCharacterDrawing);
-    dismissQuoteOverlay();
   }
 
   function avatarForContact(contactId) {
