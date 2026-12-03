@@ -76,6 +76,8 @@
   let audioMasterGain = null;
   let ambientGain = null;
   let lastAmbientUpdate = 0;
+  let stringMotion = 0;
+  let lastPianoNoteAt = 0;
   const parts = new Map();
   const bursts = [];
   const floatingStars = [];
@@ -238,6 +240,45 @@
     });
   }
 
+  function playPianoNote(intensity, x, hue) {
+    if (!audioContext || audioContext.state !== "running" || intensity < .09) return;
+    const time = performance.now();
+    if (time - lastPianoNoteAt < 320 - intensity * 170) return;
+    lastPianoNoteAt = time;
+
+    const notes = [261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25];
+    const positionX = Math.max(0, Math.min(.999, x));
+    const colorOffset = Math.round((hue - 210) / 60);
+    const noteIndex = (Math.floor(positionX * notes.length) + colorOffset + notes.length * 2) % notes.length;
+    const frequency = notes[noteIndex];
+    const now = audioContext.currentTime;
+    const envelope = audioContext.createGain();
+    envelope.gain.setValueAtTime(.0001, now);
+    envelope.gain.exponentialRampToValueAtTime(.045 + intensity * .045, now + .01);
+    envelope.gain.exponentialRampToValueAtTime(.0001, now + .55);
+
+    if (typeof audioContext.createStereoPanner === "function") {
+      const panner = audioContext.createStereoPanner();
+      panner.pan.setValueAtTime(positionX * 2 - 1, now);
+      envelope.connect(panner);
+      panner.connect(audioMasterGain);
+    } else {
+      envelope.connect(audioMasterGain);
+    }
+
+    for (const [ratio, level] of [[1, 1], [2, .32], [3.01, .13], [4.02, .05]]) {
+      const oscillator = audioContext.createOscillator();
+      const partialGain = audioContext.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(frequency * ratio, now);
+      partialGain.gain.value = level;
+      oscillator.connect(partialGain);
+      partialGain.connect(envelope);
+      oscillator.start(now);
+      oscillator.stop(now + .6);
+    }
+  }
+
   function smoothStep(value) {
     const t = Math.max(0, Math.min(1, value));
     return t * t * (3 - 2 * t);
@@ -292,6 +333,7 @@
       isMain ? 108 : 88,
       Math.min(isMain ? 240 : 180, Math.round(width / (isMain ? 7 : 8))),
     );
+    const soundingString = Math.floor(time / 160) % Math.ceil(density / 5);
     const verticalSteps = Math.max(56, Math.min(140, Math.ceil(height / 8)));
     const surgeHue = (194 + Math.sin(time * .00017) * 55 + energy * 105 + 360) % 360;
     const glow = context.createRadialGradient(
@@ -358,6 +400,9 @@
         ? `hsla(${hue}, 100%, 65%, ${.5 + energy * .4})`
         : "rgba(105, 202, 255, .9)";
       context.stroke();
+      if (isMain && highlight && line === soundingString * 5) {
+        playPianoNote(stringMotion, progress, hue);
+      }
     }
     context.shadowBlur = 0;
 
@@ -527,6 +572,7 @@
     if (isMain) {
       const duration = 1700 + Math.min(activeParticipants(), 20) * 120;
       activity *= Math.exp(-delta / duration);
+      stringMotion *= Math.exp(-delta / 120);
       updateAmbientAudio(time);
     } else if (pointer && pointer.hasPart && time - pointer.lastPart > 180) {
       sendPart(pointer, pointer.position);
@@ -645,12 +691,17 @@
     }
     if (message.type === "part") {
       const previous = parts.get(message.contactId);
+      const now = performance.now();
       const movement = previous
         ? Math.hypot(
           (message.x - previous.targetX) * width,
           (message.y - previous.targetY) * height,
         ) / Math.max(width, height)
         : 1;
+      if (previous && movement > .0008) {
+        const speed = movement * 1000 / Math.max(1, now - previous.updated);
+        stringMotion = Math.max(stringMotion, Math.min(1, speed / .55));
+      }
       receivePart(message.contactId, message.x, message.y);
       stir(previous ? Math.min(.035, movement * .55) : .14);
       return;
