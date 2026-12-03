@@ -10,6 +10,27 @@
     <script src="/app.js" defer></script>
   </head>
   <body data-mode="participant">
+    <section id="character-creator" class="character-creator" aria-label="Create your character">
+      <canvas id="character-drawing" width="512" height="512" aria-label="Draw your character"></canvas>
+      <div class="character-tools" role="toolbar" aria-label="Character drawing tools">
+        <div class="character-colors" role="group" aria-label="Drawing color">
+          <button class="character-color is-selected" type="button" data-color="#c8f2ff" aria-label="Light blue"></button>
+          <button class="character-color" type="button" data-color="#ffe96b" aria-label="Yellow"></button>
+          <button class="character-color" type="button" data-color="#ff9fc9" aria-label="Pink"></button>
+          <button class="character-color" type="button" data-color="#bba8ff" aria-label="Violet"></button>
+        </div>
+        <button id="character-clear" class="character-action" type="button" aria-label="Clear drawing">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m3 3v7m6-7v7"></path>
+          </svg>
+        </button>
+        <button id="character-continue" class="character-action character-continue" type="button" aria-label="Use this character" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 12h15m-6-6 6 6-6 6"></path>
+          </svg>
+        </button>
+      </div>
+    </section>
     <canvas id="water" aria-label="Interactive glowing water"></canvas>
     <video id="shape-source" class="shape-video-source" src="/Exercise5_Part1.mp4" muted autoplay loop playsinline preload="auto" aria-hidden="true"></video>
     <div class="shape-field">

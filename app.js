@@ -2,6 +2,11 @@
   const canvas = document.querySelector("#water");
   const context = canvas.getContext("2d");
   const quoteOverlay = document.querySelector("#quote-overlay");
+  const characterCreator = document.querySelector("#character-creator");
+  const characterDrawingCanvas = document.querySelector("#character-drawing");
+  const characterClearButton = document.querySelector("#character-clear");
+  const characterContinueButton = document.querySelector("#character-continue");
+  const characterColorButtons = document.querySelectorAll(".character-color");
   const shapeSource = document.querySelector("#shape-source");
   const shapeFrameCanvas = shapeSource ? document.createElement("canvas") : null;
   if (shapeFrameCanvas) {
@@ -17,8 +22,15 @@
   const shapeTokens = document.querySelectorAll(".shape-token");
   const floatingStarArtwork = document.querySelectorAll(".floating-star-art");
   const isMain = document.body.dataset.mode === "main";
+  const characterStorageKey = "lumen-tide-character-v1";
+  const maxAvatarDataUrlLength = 30000;
   const random = (min, max) => min + Math.random() * (max - min);
   let shapeFrameTime = -1;
+  let characterContext = null;
+  let characterPointerId = null;
+  let previousCharacterPoint = null;
+  let characterColor = "#c8f2ff";
+  let hasCharacterDrawing = false;
 
   if (floatingStarArtwork.length > 0) {
     const source = new Image();
@@ -52,15 +64,6 @@
     source.src = floatingStarArtwork[0].src;
   }
 
-  if (quoteOverlay) {
-    quoteOverlay.addEventListener("click", () => {
-      quoteOverlay.disabled = true;
-      quoteOverlay.setAttribute("aria-hidden", "true");
-      quoteOverlay.classList.add("is-dismissed");
-      window.setTimeout(() => quoteOverlay.remove(), 900);
-    }, { once: true });
-  }
-
   let width = 0;
   let height = 0;
   let pixelRatio = 1;
@@ -78,12 +81,190 @@
   let lastAmbientUpdate = 0;
   let stringMotion = 0;
   let lastPianoNoteAt = 0;
+  let localAvatarData = null;
+  let localAvatarImage = null;
   const parts = new Map();
   const bursts = [];
   const floatingStars = [];
   const ambientOscillators = [];
+  const participantAvatars = new Map();
   const shapeMorphs = new WeakMap();
   const transfers = new Map();
+
+  function dismissQuoteOverlay() {
+    if (!quoteOverlay || quoteOverlay.disabled) return;
+    quoteOverlay.disabled = true;
+    quoteOverlay.setAttribute("aria-hidden", "true");
+    quoteOverlay.classList.add("is-dismissed");
+    window.setTimeout(() => quoteOverlay.remove(), 900);
+  }
+
+  if (quoteOverlay) {
+    quoteOverlay.addEventListener("click", dismissQuoteOverlay, { once: true });
+  }
+
+  function isAvatarDataUrl(value) {
+    return typeof value === "string" &&
+      value.length <= maxAvatarDataUrlLength &&
+      /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
+  }
+
+  function setLocalAvatar(data) {
+    localAvatarData = data;
+    const image = new Image();
+    image.addEventListener("load", () => {
+      localAvatarImage = image;
+    }, { once: true });
+    image.addEventListener("error", () => console.error("Could not load the saved character."), { once: true });
+    image.src = data;
+  }
+
+  function setParticipantAvatar(participantId, data) {
+    if (typeof participantId !== "string" || !isAvatarDataUrl(data)) {
+      console.warn("Ignored invalid character image received by the shared display.");
+      return;
+    }
+
+    const image = new Image();
+    image.addEventListener("load", () => {
+      participantAvatars.set(participantId, image);
+    }, { once: true });
+    image.addEventListener("error", () => console.error("Could not load a participant character."), { once: true });
+    image.src = data;
+  }
+
+  function characterPoint(event) {
+    const bounds = characterDrawingCanvas.getBoundingClientRect();
+    return {
+      x: (event.clientX - bounds.left) * characterDrawingCanvas.width / bounds.width,
+      y: (event.clientY - bounds.top) * characterDrawingCanvas.height / bounds.height,
+    };
+  }
+
+  function finishCharacterDrawing() {
+    if (!hasCharacterDrawing || !characterContext || !characterCreator) return;
+
+    const avatarCanvas = document.createElement("canvas");
+    avatarCanvas.width = 128;
+    avatarCanvas.height = 128;
+    const avatarContext = avatarCanvas.getContext("2d");
+    if (!avatarContext) {
+      console.error("Could not prepare the character image: 2D canvas is unavailable.");
+      return;
+    }
+    avatarContext.drawImage(characterDrawingCanvas, 0, 0, avatarCanvas.width, avatarCanvas.height);
+    const data = avatarCanvas.toDataURL("image/png");
+    if (!isAvatarDataUrl(data)) {
+      console.error("The character image is too large to share.");
+      return;
+    }
+
+    setLocalAvatar(data);
+    try {
+      window.localStorage.setItem(characterStorageKey, data);
+    } catch (error) {
+      console.error("Could not save the character on this device.", error);
+    }
+
+    characterCreator.classList.add("is-dismissed");
+    characterCreator.setAttribute("aria-hidden", "true");
+    window.setTimeout(() => {
+      characterCreator.hidden = true;
+    }, 450);
+    dismissQuoteOverlay();
+    send({ type: "avatar", data });
+  }
+
+  function initializeCharacterCreator() {
+    if (isMain || !characterCreator || !characterDrawingCanvas) return;
+    characterContext = characterDrawingCanvas.getContext("2d");
+    if (!characterContext) {
+      console.error("Could not initialize character drawing: 2D canvas is unavailable.");
+      characterCreator.hidden = true;
+      return;
+    }
+
+    let savedAvatar = null;
+    try {
+      savedAvatar = window.localStorage.getItem(characterStorageKey);
+    } catch (error) {
+      console.error("Could not read the saved character from this device.", error);
+    }
+    if (isAvatarDataUrl(savedAvatar)) {
+      setLocalAvatar(savedAvatar);
+      characterCreator.hidden = true;
+      dismissQuoteOverlay();
+      return;
+    }
+    if (savedAvatar !== null) console.warn("The saved character was invalid; draw a new one to continue.");
+
+    characterContinueButton.disabled = true;
+    characterDrawingCanvas.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      characterPointerId = event.pointerId;
+      characterDrawingCanvas.setPointerCapture(event.pointerId);
+      previousCharacterPoint = characterPoint(event);
+      characterContext.strokeStyle = characterColor;
+      characterContext.fillStyle = characterColor;
+      characterContext.lineWidth = 20;
+      characterContext.lineCap = "round";
+      characterContext.lineJoin = "round";
+      characterContext.beginPath();
+      characterContext.arc(previousCharacterPoint.x, previousCharacterPoint.y, 10, 0, Math.PI * 2);
+      characterContext.fill();
+      hasCharacterDrawing = true;
+      characterContinueButton.disabled = false;
+    });
+    characterDrawingCanvas.addEventListener("pointermove", (event) => {
+      if (event.pointerId !== characterPointerId || !previousCharacterPoint) return;
+      event.preventDefault();
+      const point = characterPoint(event);
+      characterContext.strokeStyle = characterColor;
+      characterContext.lineWidth = 20;
+      characterContext.beginPath();
+      characterContext.moveTo(previousCharacterPoint.x, previousCharacterPoint.y);
+      characterContext.lineTo(point.x, point.y);
+      characterContext.stroke();
+      previousCharacterPoint = point;
+    });
+    const stopCharacterDrawing = (event) => {
+      if (event.pointerId !== characterPointerId) return;
+      characterPointerId = null;
+      previousCharacterPoint = null;
+    };
+    characterDrawingCanvas.addEventListener("pointerup", stopCharacterDrawing);
+    characterDrawingCanvas.addEventListener("pointercancel", stopCharacterDrawing);
+    characterClearButton.addEventListener("click", () => {
+      characterContext.clearRect(0, 0, characterDrawingCanvas.width, characterDrawingCanvas.height);
+      hasCharacterDrawing = false;
+      characterContinueButton.disabled = true;
+    });
+    characterColorButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        characterColor = button.dataset.color;
+        characterColorButtons.forEach((option) => option.classList.toggle("is-selected", option === button));
+      });
+    });
+    characterContinueButton.addEventListener("click", finishCharacterDrawing);
+    dismissQuoteOverlay();
+  }
+
+  function avatarForContact(contactId) {
+    if (!isMain) return localAvatarImage;
+    const separator = contactId.indexOf(":");
+    return separator === -1 ? null : participantAvatars.get(contactId.slice(0, separator));
+  }
+
+  function drawAvatarAt(image, x, y, alpha, hue) {
+    if (!image || !image.complete || image.naturalWidth === 0) return;
+    const size = Math.min(54, Math.max(34, width * .065));
+    context.save();
+    context.globalAlpha = alpha;
+    context.shadowColor = `hsla(${hue}, 100%, 78%, .8)`;
+    context.shadowBlur = 12;
+    context.drawImage(image, x - size / 2, y - size / 2, size, size);
+    context.restore();
+  }
 
   function resize() {
     const bounds = canvas.getBoundingClientRect();
@@ -425,17 +606,18 @@
   }
 
   function drawPartRings(time) {
-    for (const part of parts.values()) {
+    for (const [contactId, part] of parts) {
       const fade = partFade(part, time);
       if (fade <= 0) continue;
       const x = part.x * width;
       const y = part.y * height;
       const hue = isMain ? (194 + energyHue(time) + part.x * 90) % 360 : 199;
+      const avatar = avatarForContact(contactId);
       const held = part.releasedAt === null;
       for (let ring = 0; ring < 2; ring += 1) {
         const radius = held
-          ? 13 + ring * 9 + Math.sin(time * .006) * 1.5
-          : 13 + (time - part.releasedAt) * (.025 + ring * .012);
+          ? (avatar ? 31 : 13) + ring * (avatar ? 11 : 9) + Math.sin(time * .006) * 1.5
+          : (avatar ? 31 : 13) + (time - part.releasedAt) * (.025 + ring * .012);
         context.beginPath();
         context.ellipse(x, y, radius * 1.4, radius * .42, 0, 0, Math.PI * 2);
         context.strokeStyle = `hsla(${hue}, 100%, 78%, ${fade * (.2 - ring * .075)})`;
@@ -454,6 +636,7 @@
           context.fill();
         }
       }
+      drawAvatarAt(avatar, x, y, fade, hue);
       context.shadowBlur = 0;
     }
   }
@@ -592,6 +775,9 @@
     const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
     const view = isMain ? "main" : "participant";
     socket = new WebSocket(`${scheme}//${window.location.host}/?view=${view}`);
+    socket.addEventListener("open", () => {
+      if (!isMain && localAvatarData) send({ type: "avatar", data: localAvatarData });
+    });
     socket.addEventListener("close", () => window.setTimeout(connect, 1500));
     socket.addEventListener("error", () => socket.close());
     socket.addEventListener("message", (event) => {
@@ -683,6 +869,16 @@
     if (message.type === "welcome") {
       clientId = message.id;
       participantCount = message.participants;
+      return;
+    }
+    if (message.type === "avatar") {
+      if (isMain) setParticipantAvatar(message.participantId, message.data);
+      return;
+    }
+    if (message.type === "avatar-remove") {
+      if (isMain && typeof message.participantId === "string") {
+        participantAvatars.delete(message.participantId);
+      }
       return;
     }
     if (message.type === "participants") {
@@ -846,6 +1042,7 @@
   canvas.addEventListener("pointerup", endPointer);
   canvas.addEventListener("pointercancel", endPointer);
   window.addEventListener("resize", resize);
+  initializeCharacterCreator();
   if (isMain) {
     window.addEventListener("pointerdown", activateAudio);
     window.addEventListener("keydown", activateAudio);

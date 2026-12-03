@@ -14,6 +14,8 @@ const files = {
   "/Exercise5_Part1.mp4": ["Exercise5_Part1.mp4", "video/mp4"],
   "/Stars.jpg": ["Stars.jpg", "image/jpeg"],
 };
+const maxAvatarDataUrlLength = 30000;
+const avatarDataUrlPattern = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
 
 const server = http.createServer((request, response) => {
   const entry = files[new URL(request.url, "http://localhost").pathname];
@@ -76,7 +78,8 @@ const server = http.createServer((request, response) => {
 
 const sockets = new Map();
 const mainDisplays = new Set();
-const webSockets = new WebSocketServer({ server, maxPayload: 4096 });
+const participantAvatars = new Map();
+const webSockets = new WebSocketServer({ server, maxPayload: 32768 });
 let nextRecipient = 0;
 
 function send(socket, message) {
@@ -105,8 +108,24 @@ function validPoint(point) {
   return point && isUnit(point.x) && isUnit(point.y);
 }
 
+function validAvatarDataUrl(value) {
+  return typeof value === "string" &&
+    value.length <= maxAvatarDataUrlLength &&
+    avatarDataUrlPattern.test(value);
+}
+
 function handleMessage(id, socket, message) {
   if (!message || typeof message !== "object") return;
+
+  if (message.type === "avatar") {
+    if (mainDisplays.has(id) || !validAvatarDataUrl(message.data)) {
+      console.warn("Ignored invalid participant character image.");
+      return;
+    }
+    participantAvatars.set(id, message.data);
+    sendToMainDisplays({ type: "avatar", participantId: id, data: message.data });
+    return;
+  }
 
   if (message.type === "part" && validPoint(message)) {
     const contactId = typeof message.contactId === "string" && message.contactId.length <= 80
@@ -161,8 +180,12 @@ function handleMessage(id, socket, message) {
 webSockets.on("connection", (socket, request) => {
   const id = randomUUID();
   sockets.set(id, socket);
-  if (new URL(request.url, "http://localhost").searchParams.get("view") === "main") {
+  const isMain = new URL(request.url, "http://localhost").searchParams.get("view") === "main";
+  if (isMain) {
     mainDisplays.add(id);
+    for (const [participantId, data] of participantAvatars) {
+      send(socket, { type: "avatar", participantId, data });
+    }
   }
   send(socket, { type: "welcome", id, participants: sockets.size });
   broadcast({ type: "participants", count: sockets.size });
@@ -180,8 +203,10 @@ webSockets.on("connection", (socket, request) => {
   });
 
   socket.on("close", () => {
+    const hadAvatar = participantAvatars.delete(id);
     sockets.delete(id);
     mainDisplays.delete(id);
+    if (hadAvatar) sendToMainDisplays({ type: "avatar-remove", participantId: id });
     broadcast({ type: "participants", count: sockets.size });
   });
 
