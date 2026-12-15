@@ -192,6 +192,19 @@
     planetPage.addEventListener("pointerdown", dismissText);
   }
 
+  function initializeNortheastTextDismissal() {
+    if (currentPlanetId !== "northeast" || !planetPage) return;
+    const content = planetPage.querySelector(".planet-page__content");
+    if (!content) return;
+
+    const dismissText = () => {
+      content.classList.add("is-dismissed");
+      content.setAttribute("aria-hidden", "true");
+      planetPage.removeEventListener("click", dismissText);
+    };
+    planetPage.addEventListener("click", dismissText);
+  }
+
   function initializeSoutheastTextDismissal() {
     if (currentPlanetId !== "southeast" || !planetPage) return;
     const content = planetPage.querySelector(".planet-page__content");
@@ -224,6 +237,49 @@
       }
     };
     planetPage.addEventListener("click", dismissText);
+  }
+
+  function initializeNortheastNaturePopups() {
+    if (currentPlanetId !== "northeast" || !planetPage) return;
+    const hotspots = [...planetPage.querySelectorAll(".planet-nature-hotspot")];
+    if (hotspots.length === 0) {
+      console.error("Could not find the northeast nature hotspots.");
+      return;
+    }
+
+    hotspots.forEach((hotspot) => {
+      const popup = document.getElementById(hotspot.dataset.popupId);
+      if (!(popup instanceof HTMLDialogElement)) {
+        console.error(`Could not find the popup for ${hotspot.getAttribute("aria-label")}.`);
+        return;
+      }
+
+      hotspot.addEventListener("click", () => popup.showModal());
+    });
+
+    const positionHotspots = () => {
+      if (!planetPageImage.naturalWidth || !planetPageImage.naturalHeight) return;
+      const scale = Math.max(
+        planetPage.clientWidth / planetPageImage.naturalWidth,
+        planetPage.clientHeight / planetPageImage.naturalHeight,
+      );
+      const imageLeft = (planetPage.clientWidth - planetPageImage.naturalWidth * scale) / 2;
+      const imageTop = (planetPage.clientHeight - planetPageImage.naturalHeight * scale) / 2;
+
+      hotspots.forEach((hotspot) => {
+        hotspot.style.left = `${imageLeft + Number(hotspot.dataset.x) * scale}px`;
+        hotspot.style.top = `${imageTop + Number(hotspot.dataset.y) * scale}px`;
+        hotspot.style.width = `${Number(hotspot.dataset.width) * scale}px`;
+        hotspot.style.height = `${Number(hotspot.dataset.height) * scale}px`;
+      });
+    };
+
+    if (planetPageImage.complete) {
+      positionHotspots();
+    } else {
+      planetPageImage.addEventListener("load", positionHotspots, { once: true });
+    }
+    window.addEventListener("resize", positionHotspots);
   }
 
   function initializeSoutheastPlanting() {
@@ -1631,7 +1687,9 @@
   }
   initializePlanetPage();
   initializeNorthwestTextDismissal();
+  initializeNortheastTextDismissal();
   initializeSoutheastTextDismissal();
+  initializeNortheastNaturePopups();
   initializeSoutheastPlanting();
   initializeNorthwestSorting();
   initializeCharacterCreator();

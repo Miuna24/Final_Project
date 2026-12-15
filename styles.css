@@ -593,6 +593,10 @@ body[data-planet-id="northwest"] .planet-page__content {
   transition: opacity .35s ease;
 }
 
+body[data-planet-id="northeast"] .planet-page__content {
+  transition: opacity .35s ease;
+}
+
 body[data-planet-id="southeast"] .planet-page__content {
   transition: opacity .35s ease;
 }
@@ -602,9 +606,73 @@ body[data-planet-id="northwest"] .planet-page__content.is-dismissed {
   pointer-events: none;
 }
 
+body[data-planet-id="northeast"] .planet-page__content.is-dismissed {
+  opacity: 0;
+  pointer-events: none;
+}
+
 body[data-planet-id="southeast"] .planet-page__content.is-dismissed {
   opacity: 0;
   pointer-events: none;
+}
+
+body[data-planet-id="northeast"] .planet-nature-hotspot {
+  position: absolute;
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  border-radius: 48%;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  transform: translate(-50%, -50%);
+  transition: background-color .16s ease;
+}
+
+body[data-planet-id="northeast"] .planet-nature-hotspot:hover {
+  background: rgba(222, 245, 255, .1);
+}
+
+body[data-planet-id="northeast"] .planet-nature-hotspot:focus-visible {
+  outline: 2px solid rgba(235, 248, 255, .9);
+  outline-offset: 3px;
+}
+
+body[data-planet-id="northeast"] .planet-nature-popup {
+  width: min(420px, calc(100% - 32px));
+  padding: 22px;
+  border: 1px solid rgba(190, 225, 255, .48);
+  border-radius: 18px;
+  background: rgba(5, 14, 34, .96);
+  color: #e4f6ff;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, .45);
+  font: 400 16px/1.5 "Segoe UI", "Helvetica Neue", sans-serif;
+}
+
+body[data-planet-id="northeast"] .planet-nature-popup::backdrop {
+  background: rgba(2, 9, 24, .58);
+  backdrop-filter: blur(2px);
+}
+
+body[data-planet-id="northeast"] .planet-nature-popup p {
+  margin: 0 0 18px;
+}
+
+body[data-planet-id="northeast"] .planet-nature-popup form {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0;
+}
+
+body[data-planet-id="northeast"] .planet-nature-popup button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid rgba(177, 220, 255, .4);
+  border-radius: 999px;
+  background: rgba(73, 164, 204, .24);
+  color: #e4f6ff;
+  font: inherit;
+  cursor: pointer;
 }
 
 .planet-page__content--center {
@@ -894,6 +962,7 @@ body[data-planet-id="southeast"] .planet-southeast-status.is-revealed {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  body[data-planet-id="northeast"] .planet-page__content,
   body[data-planet-id="southeast"] .planet-page__content,
   body[data-planet-id="southeast"] .planet-southeast-garden,
   body[data-planet-id="southeast"] .planet-southeast-status {
