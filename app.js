@@ -829,7 +829,7 @@
     }
     updateParts(delta);
     context.clearRect(0, 0, width, height);
-    drawWater(time);
+    if (!isMain) drawWater(time);
     drawShapeTokens(time);
     drawStars(time, delta);
     drawPartRings(time);
