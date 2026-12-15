@@ -481,6 +481,17 @@ body[data-planet-page="true"] #water {
   word-spacing: .12em;
 }
 
+.planet-page__content--center .planet-home-quote {
+  display: grid;
+  gap: clamp(6px, 1.2vh, 12px);
+  width: min(100%, 58ch);
+  margin: 0;
+}
+
+.planet-page__content--center .planet-home-quote p {
+  max-width: 100%;
+}
+
 .planet-page__content--center .planet-southeast-copy {
   display: grid;
   gap: clamp(8px, 1.5vh, 12px);
@@ -494,6 +505,23 @@ body[data-planet-page="true"] #water {
 }
 
 .planet-page__content--center .planet-southeast-copy .planet-southeast-copy__supporting {
+  font-size: clamp(12px, 1.5vw, 16px);
+  line-height: 1.4;
+}
+
+.planet-page__content--center .planet-southwest-copy {
+  display: grid;
+  gap: clamp(8px, 1.5vh, 12px);
+  width: min(100%, 80ch);
+  text-align: left;
+}
+
+.planet-page__content--center .planet-southwest-copy p {
+  width: 100%;
+  max-width: none;
+}
+
+.planet-page__content--center .planet-southwest-copy .planet-southwest-copy__supporting {
   font-size: clamp(12px, 1.5vw, 16px);
   line-height: 1.4;
 }
@@ -939,6 +967,22 @@ body[data-mode="main"] .floating-star-art--three {
     line-height: 1.35;
   }
 
+  body[data-planet-id="home"] .planet-page__content--center > p {
+    font-size: clamp(9px, 3.5vw, 12px);
+    line-height: 1.2;
+  }
+
+  body[data-planet-id="home"] .planet-page__content--center .planet-home-quote {
+    gap: 4px;
+  }
+
+  body[data-planet-id="home"] .planet-page__content--center .planet-home-quote p {
+    font-size: clamp(9px, 3.5vw, 12px);
+    letter-spacing: 0;
+    line-height: 1.2;
+    word-spacing: 0;
+  }
+
   .planet-page__content {
     gap: 8px;
   }
@@ -966,6 +1010,20 @@ body[data-mode="main"] .floating-star-art--three {
 
   .planet-page__content--center .planet-southeast-copy .planet-southeast-copy__supporting {
     font-size: clamp(8px, 3vw, 10px);
+  }
+
+  .planet-page__content--center .planet-southwest-copy {
+    gap: 4px;
+  }
+
+  .planet-page__content--center .planet-southwest-copy p:first-child {
+    font-size: clamp(9px, 3.5vw, 12px);
+    line-height: 1.2;
+  }
+
+  .planet-page__content--center .planet-southwest-copy .planet-southwest-copy__supporting {
+    font-size: clamp(8px, 3vw, 10px);
+    line-height: 1.2;
   }
 
   .planet-page__back {
