@@ -23,6 +23,7 @@
     [...document.querySelectorAll(".space-scene__planet[data-planet-id]")]
       .map((element) => [element.dataset.planetId, element]),
   );
+  const planetHitMasks = new Map();
   const planetEntryLayer = document.querySelector("#planet-entry-layer");
   const planetEntryButtons = new Map(
     [...document.querySelectorAll(".planet-entry[data-planet-entry]")]
@@ -120,6 +121,7 @@
   const participantAvatars = new Map();
   const participantLocations = new Map();
   const planetEntryPositions = new Map();
+  let activePlanetEntryId = null;
   const shapeMorphs = new WeakMap();
   const transfers = new Map();
 
@@ -1138,34 +1140,104 @@
     return { x: (event.clientX - bounds.left) / bounds.width, y: (event.clientY - bounds.top) / bounds.height };
   }
 
-  function revealPlanetAtPoint(point) {
+  function getPlanetHitMask(image) {
+    const source = image.currentSrc || image.src;
+    if (planetHitMasks.has(source)) return planetHitMasks.get(source);
+    if (!image.complete || image.naturalWidth === 0) return null;
+
+    const maxDimension = 128;
+    const scale = Math.min(maxDimension / image.naturalWidth, maxDimension / image.naturalHeight);
+    const maskWidth = Math.max(1, Math.round(image.naturalWidth * scale));
+    const maskHeight = Math.max(1, Math.round(image.naturalHeight * scale));
+    const maskCanvas = document.createElement("canvas");
+    maskCanvas.width = maskWidth;
+    maskCanvas.height = maskHeight;
+    const maskContext = maskCanvas.getContext("2d");
+    if (!maskContext) {
+      console.error("Could not create the planet hit-test canvas.");
+      return null;
+    }
+
+    maskContext.drawImage(image, 0, 0, maskWidth, maskHeight);
+    const pixels = maskContext.getImageData(0, 0, maskWidth, maskHeight).data;
+    const alpha = new Uint8Array(maskWidth * maskHeight);
+    for (let index = 0; index < alpha.length; index += 1) {
+      alpha[index] = pixels[index * 4 + 3];
+    }
+
+    const mask = { width: maskWidth, height: maskHeight, alpha };
+    planetHitMasks.set(source, mask);
+    return mask;
+  }
+
+  function isPlanetArtworkAtPoint(image, x, y) {
+    const bounds = image.getBoundingClientRect();
+    if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return false;
+    const mask = getPlanetHitMask(image);
+    if (!mask) return false;
+    const maskX = Math.min(mask.width - 1, Math.floor((x - bounds.left) / bounds.width * mask.width));
+    const maskY = Math.min(mask.height - 1, Math.floor((y - bounds.top) / bounds.height * mask.height));
+    return mask.alpha[maskY * mask.width + maskX] > 32;
+  }
+
+  function clearActivePlanetEntry() {
+    if (!activePlanetEntryId) return;
+    const button = planetEntryButtons.get(activePlanetEntryId);
+    if (button) {
+      button.classList.remove("is-revealed");
+      button.disabled = true;
+    }
+    planetEntryPositions.delete(activePlanetEntryId);
+    activePlanetEntryId = null;
+    planetEntryLayer.setAttribute("aria-hidden", "true");
+    planetNavigationHint.textContent = "Hover over or part the water above a planet, then tap Visit.";
+  }
+
+  function revealPlanetAtPoint(point, updatePosition = true) {
     if (isMain || isPlanetPage) return;
     const x = point.x * width;
     const y = point.y * height;
     const planet = [...planetSceneElements.entries()].reduce((nearest, candidate) => {
       const [, element] = candidate;
       const bounds = element.getBoundingClientRect();
-      if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return nearest;
+      if (!isPlanetArtworkAtPoint(element, x, y)) return nearest;
       const distance = Math.hypot(x - (bounds.left + bounds.width / 2), y - (bounds.top + bounds.height / 2));
       return !nearest || distance < nearest.distance ? { candidate, distance } : nearest;
     }, null)?.candidate;
-    if (!planet) return;
+    if (!planet) {
+      clearActivePlanetEntry();
+      return;
+    }
 
     const [planetId, element] = planet;
     const button = planetEntryButtons.get(planetId);
     if (!button) return;
-    const bounds = element.getBoundingClientRect();
-    const anchor = {
-      x: (x - bounds.left) / bounds.width,
-      y: (y - bounds.top) / bounds.height,
-    };
-    planetEntryPositions.set(planetId, anchor);
-    positionPlanetEntry(planetId, anchor);
-    if (!button.disabled) return;
-    button.disabled = false;
-    button.classList.add("is-revealed");
-    planetEntryLayer.removeAttribute("aria-hidden");
-    planetNavigationHint.textContent = `${planetDefinitions[planetId].name} revealed. Tap it to visit.`;
+    const isNewPlanet = activePlanetEntryId !== planetId;
+    if (isNewPlanet) {
+      clearActivePlanetEntry();
+      activePlanetEntryId = planetId;
+      button.disabled = false;
+      button.classList.add("is-revealed");
+      planetEntryLayer.removeAttribute("aria-hidden");
+      planetNavigationHint.textContent = `${planetDefinitions[planetId].name} revealed. Tap it to visit.`;
+    }
+    if (isNewPlanet || updatePosition) {
+      const bounds = element.getBoundingClientRect();
+      const anchor = {
+        x: (x - bounds.left) / bounds.width,
+        y: (y - bounds.top) / bounds.height,
+      };
+      planetEntryPositions.set(planetId, anchor);
+      positionPlanetEntry(planetId, anchor);
+    }
+  }
+
+  function hoverPlanetEntry(event) {
+    const characterCreatorOpen = characterCreator && !characterCreator.hidden &&
+      !characterCreator.classList.contains("is-dismissed");
+    const quoteOverlayOpen = quoteOverlay && !quoteOverlay.classList.contains("is-dismissed");
+    if (pointer || event.pointerType === "touch" || characterCreatorOpen || quoteOverlayOpen) return;
+    revealPlanetAtPoint(coordinates(event), false);
   }
 
   function positionPlanetEntry(planetId, anchor) {
@@ -1288,6 +1360,7 @@
   canvas.addEventListener("pointermove", movePointer);
   canvas.addEventListener("pointerup", endPointer);
   canvas.addEventListener("pointercancel", endPointer);
+  window.addEventListener("pointermove", hoverPlanetEntry);
   window.addEventListener("resize", resize);
   if (isPlanetPage) {
     const savedAvatar = readSavedAvatar();
