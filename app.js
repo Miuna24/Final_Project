@@ -192,6 +192,96 @@
     planetPage.addEventListener("pointerdown", dismissText);
   }
 
+  function initializeNorthwestSorting() {
+    if (currentPlanetId !== "northwest" || !planetPage) return;
+    const items = [...planetPage.querySelectorAll(".planet-page__ground-item[data-sort-item]")];
+    const bins = [...planetPage.querySelectorAll(".planet-page__bin-target[data-sort-bin]")];
+    const status = planetPage.querySelector("#planet-sorting-status");
+    if (!status || items.length === 0 || bins.length === 0) return;
+
+    const validBinsForItem = { jar: ["blue"], paper: ["green", "blue"], wrapper: ["red"] };
+    const itemNames = { jar: "jar", paper: "paper", wrapper: "wrapper" };
+    const binNames = { red: "red trash bin", green: "green recycling bin", blue: "blue reusable bin" };
+    let selectedItem = null;
+    let sortedCount = 0;
+
+    for (const item of items) {
+      item.addEventListener("click", () => {
+        if (item.disabled || item.hidden) return;
+        if (selectedItem === item) {
+          item.classList.remove("is-selected");
+          item.setAttribute("aria-pressed", "false");
+          selectedItem = null;
+          status.textContent = `Set the ${itemNames[item.dataset.sortItem]} down. Tap an item to pick it up.`;
+          return;
+        }
+
+        if (selectedItem) {
+          selectedItem.classList.remove("is-selected");
+          selectedItem.setAttribute("aria-pressed", "false");
+        }
+        selectedItem = item;
+        item.classList.add("is-selected");
+        item.setAttribute("aria-pressed", "true");
+        const validBinNames = validBinsForItem[item.dataset.sortItem].map((bin) => binNames[bin]);
+        status.textContent = `Picked up the ${itemNames[item.dataset.sortItem]}. Tap the ${validBinNames.join(" or the ")}.`;
+      });
+    }
+
+    for (const bin of bins) {
+      bin.addEventListener("click", () => {
+        if (!selectedItem) {
+          status.textContent = "Pick up an item first, then choose a bin.";
+          return;
+        }
+
+        const item = selectedItem;
+        const itemName = itemNames[item.dataset.sortItem];
+        const validBins = validBinsForItem[item.dataset.sortItem];
+        if (!validBins.includes(bin.dataset.sortBin)) {
+          const validBinNames = validBins.map((validBin) => binNames[validBin]);
+          status.textContent = `The ${itemName} belongs in the ${validBinNames.join(" or the ")}. Try again.`;
+          bin.classList.remove("is-rejected");
+          void bin.offsetWidth;
+          bin.classList.add("is-rejected");
+          window.setTimeout(() => bin.classList.remove("is-rejected"), 400);
+          return;
+        }
+
+        const itemBounds = item.getBoundingClientRect();
+        const binBounds = bin.getBoundingClientRect();
+        const throwX = binBounds.left + binBounds.width / 2 - (itemBounds.left + itemBounds.width / 2);
+        const throwY = binBounds.top + binBounds.height / 2 - (itemBounds.top + itemBounds.height / 2);
+        item.classList.remove("is-selected");
+        item.setAttribute("aria-pressed", "false");
+        item.disabled = true;
+        selectedItem = null;
+        sortedCount += 1;
+        status.textContent = sortedCount === items.length
+          ? "All items sorted! Thanks for caring for the planet."
+          : `The ${itemName} is in the ${binNames[bin.dataset.sortBin]}.`;
+
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          item.hidden = true;
+          return;
+        }
+
+        const animation = item.animate([
+          { translate: "0 0", scale: "1", opacity: 1, offset: 0 },
+          { translate: `${throwX * .65}px ${throwY * .65 - 42}px`, scale: ".72", opacity: 1, offset: .7 },
+          { translate: `${throwX}px ${throwY}px`, scale: ".08", opacity: 0, offset: 1 },
+        ], {
+          duration: 520,
+          easing: "cubic-bezier(.16, .76, .32, 1)",
+          fill: "forwards",
+        });
+        animation.addEventListener("finish", () => {
+          item.hidden = true;
+        }, { once: true });
+      });
+    }
+  }
+
   for (const [planetId, button] of planetEntryButtons) {
     button.addEventListener("click", () => {
       window.location.assign(`/planet-${encodeURIComponent(planetId)}.html`);
@@ -1457,6 +1547,7 @@
   }
   initializePlanetPage();
   initializeNorthwestTextDismissal();
+  initializeNorthwestSorting();
   initializeCharacterCreator();
   if (isMain) {
     window.addEventListener("pointerdown", activateAudio);

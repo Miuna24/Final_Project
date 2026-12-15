@@ -13,10 +13,22 @@
     <canvas id="water" aria-label="Planet display"></canvas>
     <main id="planet-page" class="planet-page" hidden>
       <img id="planet-page-image" class="planet-page__background" src="/Art_101_Land.png" alt="A starry meadow with trees, flowers, and a rock.">
-      <img class="planet-page__bins" src="/Bins.png" alt="Three bins for trash, recycling, and reusable items.">
-      <img class="planet-page__ground-item planet-page__ground-item--jar" src="/Jar.png" alt="A glass jar on the grass.">
-      <img class="planet-page__ground-item planet-page__ground-item--paper" src="/Paper.png" alt="A piece of paper on the grass.">
-      <img class="planet-page__ground-item planet-page__ground-item--wrapper" src="/Wrapper.png" alt="A snack wrapper on the grass.">
+      <div class="planet-page__bins" role="group" aria-label="Choose a sorting bin">
+        <img class="planet-page__bins-image" src="/Bins.png" alt="">
+        <button class="planet-page__bin-target planet-page__bin-target--red" type="button" data-sort-bin="red" aria-label="Red trash bin"></button>
+        <button class="planet-page__bin-target planet-page__bin-target--green" type="button" data-sort-bin="green" aria-label="Green recycling bin"></button>
+        <button class="planet-page__bin-target planet-page__bin-target--blue" type="button" data-sort-bin="blue" aria-label="Blue reusable bin"></button>
+      </div>
+      <button class="planet-page__ground-item planet-page__ground-item--jar" type="button" data-sort-item="jar" aria-label="Pick up the jar" aria-pressed="false">
+        <img src="/Jar.png" alt="">
+      </button>
+      <button class="planet-page__ground-item planet-page__ground-item--paper" type="button" data-sort-item="paper" aria-label="Pick up the paper" aria-pressed="false">
+        <img src="/Paper.png" alt="">
+      </button>
+      <button class="planet-page__ground-item planet-page__ground-item--wrapper" type="button" data-sort-item="wrapper" aria-label="Pick up the wrapper" aria-pressed="false">
+        <img src="/Wrapper.png" alt="">
+      </button>
+      <p id="planet-sorting-status" class="planet-page__sorting-status" role="status" aria-live="polite">Tap an item to pick it up, then place it in the matching bin.</p>
       <section class="planet-page__content planet-page__content--center" aria-labelledby="planet-page-name">
         <h1 id="planet-page-name" data-page-title="Small Daily Habits">Small Daily Habits</h1>
         <p>Small simple efforts such as watering plants, picking up trash, walking or biking for short trips, and sharing your knowledge with others can make a lasting impact.</p>
