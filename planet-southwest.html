@@ -4,37 +4,20 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#031522">
-    <meta name="description" content="Visit the Southwest Planet in the Stars of Dreams.">
-    <title>Southwest Planet | Stars of Dreams</title>
+    <meta name="description" content="Visit the Home Planet in the Stars of Dreams.">
+    <title>Small Daily Habits | Stars of Dreams</title>
     <link rel="stylesheet" href="/styles.css">
     <script src="/app.js" defer></script>
   </head>
-  <body data-mode="participant" data-planet-page="true" data-planet-id="southwest">
-    <div class="space-scene" aria-hidden="true">
-      <img class="space-scene__sky" src="/Art_101_Background.png" alt="">
-      <img class="space-scene__planet space-scene__planet--home" data-planet-id="home" src="/Art_101_Planet.png" alt="">
-      <img class="space-scene__planet space-scene__planet--northwest" data-planet-id="northwest" src="/Art_101_Planet_2.png" alt="">
-      <img class="space-scene__planet space-scene__planet--northeast" data-planet-id="northeast" src="/Art_101_Planet.png" alt="">
-      <img class="space-scene__planet space-scene__planet--southwest" data-planet-id="southwest" src="/Art_101_Planet_2.png" alt="">
-      <img class="space-scene__planet space-scene__planet--southeast" data-planet-id="southeast" src="/Art_101_Planet_2.png" alt="">
-      <img class="space-scene__stars space-scene__stars--cluster-one" src="/Stars.png" alt="">
-      <img class="space-scene__stars space-scene__stars--cluster-two" src="/Stars_2.png" alt="">
-      <img class="space-scene__stars space-scene__stars--southwest" src="/Stars_2.png" alt="">
-      <img class="space-scene__stars space-scene__stars--star" src="/Stars_3.png" alt="">
-      <img class="space-scene__stars space-scene__stars--shine-one" src="/Stars_Shine.png" alt="">
-      <img class="space-scene__stars space-scene__stars--shine-two" src="/Stars_Shine.png" alt="">
-      <img class="space-scene__stars space-scene__stars--shine-three" src="/Stars_Shine.png" alt="">
-    </div>
+  <body data-mode="participant" data-planet-page="true" data-planet-id="home">
     <canvas id="water" aria-label="Planet display"></canvas>
     <main id="planet-page" class="planet-page" hidden>
-      <section class="planet-page__card" aria-labelledby="planet-page-name">
-        <img id="planet-page-image" class="planet-page__image" src="/Art_101_Planet_2.png" alt="Southwest Planet">
-        <div class="planet-page__content">
-          <a class="planet-page__back" href="/">Return to the star scene</a>
-          <h1 id="planet-page-name">Southwest Planet</h1>
-          <p>Take a moment among the stars. Your character is now on this planet.</p>
-        </div>
+      <img id="planet-page-image" class="planet-page__background" src="/Art_101_Land.png" alt="A starry meadow with trees, flowers, and a rock.">
+      <section class="planet-page__content planet-page__content--center" aria-labelledby="planet-page-name">
+        <h1 id="planet-page-name" data-page-title="Small Daily Habits">Small Daily Habits</h1>
+        <p>Small simple efforts such as planting trees and watering them, walking or biking for short trips, and sharing your knowledge with others can make a lasting impact.</p>
       </section>
+      <a class="planet-page__back planet-page__back--corner" href="/">Return to the Sea of Stars</a>
     </main>
   </body>
 </html>

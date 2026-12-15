@@ -371,45 +371,57 @@ body[data-planet-page="true"] #water {
   z-index: 4;
   inset: 0;
   display: grid;
-  place-items: center;
+  align-items: end;
+  justify-items: center;
   padding: clamp(16px, 5vw, 48px);
-  background: rgba(3, 10, 26, .12);
+  overflow: hidden;
+  background: #071b38;
 }
 
 .planet-page[hidden] {
   display: none;
 }
 
-.planet-page__card {
-  display: grid;
-  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
-  align-items: center;
-  gap: clamp(20px, 5vw, 64px);
-  width: min(920px, 100%);
-  max-height: min(90vh, 820px);
-  max-height: min(90dvh, 820px);
-  overflow: auto;
-  padding: clamp(20px, 5vw, 52px);
-  border: 1px solid rgba(190, 225, 255, .28);
-  border-radius: 28px;
-  background: rgba(5, 14, 34, .78);
-  box-shadow: 0 20px 70px rgba(0, 0, 0, .34), inset 0 0 32px rgba(122, 188, 255, .08);
-  backdrop-filter: blur(12px);
-}
-
-.planet-page__image {
-  display: block;
-  width: min(30vw, 270px);
-  max-width: 100%;
-  height: auto;
-  justify-self: center;
-  filter: drop-shadow(0 0 22px rgba(172, 206, 255, .38));
+.planet-page__background {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
 }
 
 .planet-page__content {
+  position: relative;
+  z-index: 1;
   display: grid;
-  justify-items: start;
-  gap: clamp(12px, 2.5vh, 24px);
+  justify-items: center;
+  gap: clamp(8px, 2vh, 16px);
+  width: min(100%, 560px);
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid rgba(190, 225, 255, .32);
+  border-radius: 24px;
+  background: rgba(5, 14, 34, .78);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .3);
+  backdrop-filter: blur(8px);
+  text-align: center;
+}
+
+.planet-page__content--center {
+  align-self: center;
+  width: min(100%, 720px);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.planet-page__back--corner {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 1;
+  background: rgba(5, 14, 34, .78);
 }
 
 .planet-page__back {
@@ -444,6 +456,46 @@ body[data-planet-page="true"] #water {
   margin: 0;
   color: #c5dced;
   font: 400 clamp(14px, 1.8vw, 18px)/1.55 "Segoe UI", "Helvetica Neue", sans-serif;
+}
+
+.planet-page__content--center h1,
+.planet-page__content--center p {
+  color: #e4f6ff;
+  font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -.035em;
+  text-shadow: 0 2px 24px rgba(89, 190, 245, .3);
+  text-wrap: balance;
+}
+
+.planet-page__content--center h1 {
+  font-size: clamp(27px, 5.6vw, 56px);
+  line-height: 1.24;
+}
+
+.planet-page__content--center p {
+  max-width: min(100%, 58ch);
+  font-size: clamp(16px, 2.4vw, 24px);
+  letter-spacing: 0;
+  line-height: 1.45;
+  word-spacing: .12em;
+}
+
+.planet-page__content--center .planet-southeast-copy {
+  display: grid;
+  gap: clamp(8px, 1.5vh, 12px);
+  width: min(100%, 58ch);
+  text-align: left;
+}
+
+.planet-page__content--center .planet-southeast-copy p {
+  width: 100%;
+  max-width: none;
+}
+
+.planet-page__content--center .planet-southeast-copy .planet-southeast-copy__supporting {
+  font-size: clamp(12px, 1.5vw, 16px);
+  line-height: 1.4;
 }
 
 .shape-field {
@@ -774,24 +826,14 @@ body[data-mode="main"] .floating-star-art--three {
   }
 
   .planet-page {
-    padding: 12px;
-  }
-
-  .planet-page__card {
-    grid-template-columns: 1fr;
-    justify-items: center;
-    gap: 12px;
-    padding: 20px;
-    border-radius: 20px;
-    text-align: center;
-  }
-
-  .planet-page__image {
-    width: min(42vw, 180px);
+    padding:
+      max(12px, env(safe-area-inset-top))
+      max(12px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
   }
 
   .planet-page__content {
-    justify-items: center;
     gap: 10px;
   }
 
@@ -875,19 +917,26 @@ body[data-mode="main"] .floating-star-art--three {
   }
 
   .planet-page {
-    padding: 8px;
+    padding:
+      max(8px, env(safe-area-inset-top))
+      max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
   }
 
-  .planet-page__card {
-    grid-template-columns: minmax(0, .7fr) minmax(0, 1.3fr);
-    gap: 12px;
-    max-height: calc(100dvh - 16px);
-    padding: 14px;
-    border-radius: 16px;
+  body[data-planet-id="home"] .planet-page__content--center {
+    gap: 6px;
+    padding: 12px;
+    transform: translateY(-16px);
   }
 
-  .planet-page__image {
-    width: min(24vw, 150px);
+  body[data-planet-id="home"] .planet-page__content--center h1 {
+    font-size: clamp(22px, 7vh, 30px);
+  }
+
+  body[data-planet-id="home"] .planet-page__content--center p {
+    font-size: 12px;
+    line-height: 1.35;
   }
 
   .planet-page__content {
@@ -900,6 +949,23 @@ body[data-mode="main"] .floating-star-art--three {
 
   .planet-page__content p {
     font-size: 13px;
+  }
+
+  .planet-page__content--center .planet-southeast-copy {
+    gap: 4px;
+  }
+
+  .planet-page__content--center .planet-southeast-copy p {
+    font-size: clamp(9px, 3.5vw, 12px);
+    line-height: 1.2;
+  }
+
+  .planet-page__content--center .planet-southeast-copy p:first-child {
+    font-size: clamp(9px, 3.5vw, 12px);
+  }
+
+  .planet-page__content--center .planet-southeast-copy .planet-southeast-copy__supporting {
+    font-size: clamp(8px, 3vw, 10px);
   }
 
   .planet-page__back {

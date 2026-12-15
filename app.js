@@ -2,11 +2,11 @@
   const isMain = document.body.dataset.mode === "main";
   const isPlanetPage = document.body.dataset.planetPage === "true";
   const planetDefinitions = {
-    home: { name: "Home Planet", image: "/Art_101_Planet.png" },
-    northwest: { name: "Northwest Planet", image: "/Art_101_Planet_2.png" },
-    northeast: { name: "Northeast Planet", image: "/Art_101_Planet.png" },
-    southwest: { name: "Southwest Planet", image: "/Art_101_Planet_2.png" },
-    southeast: { name: "Southeast Planet", image: "/Art_101_Planet_2.png" },
+    home: { name: "Home Planet", image: "/Art_101_Land.png" },
+    northwest: { name: "Northwest Planet", image: "/Art_101_Land.png" },
+    northeast: { name: "Northeast Planet", image: "/Art_101_Land.png" },
+    southwest: { name: "Southwest Planet", image: "/Art_101_Land.png" },
+    southeast: { name: "Southeast Planet", image: "/Art_101_Land.png" },
   };
   const planetPath = /^\/planet-([a-z]+)\.html$/.exec(window.location.pathname);
   const requestedPlanetId = document.body.dataset.planetId ||
@@ -169,10 +169,11 @@
   function initializePlanetPage() {
     if (!planetPage || !currentPlanetId) return;
     const planet = planetDefinitions[currentPlanetId];
+    const pageHeading = planetPageName.dataset.pageTitle || planet.name;
     planetPageImage.src = planet.image;
-    planetPageImage.alt = planet.name;
-    planetPageName.textContent = planet.name;
-    document.title = `${planet.name} | Stars of Dreams`;
+    planetPageImage.alt = "A starry meadow with trees, flowers, and a rock.";
+    planetPageName.textContent = pageHeading;
+    document.title = `${pageHeading} | Stars of Dreams`;
     planetPage.hidden = false;
   }
 

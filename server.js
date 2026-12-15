@@ -27,6 +27,7 @@ const files = {
   "/Exercise5_Part1.mp4": ["Exercise5_Part1.mp4", "video/mp4"],
   "/Stars.jpg": ["Stars.jpg", "image/jpeg"],
   "/Art_101_Background.png": ["Art_101_Background.png", "image/png"],
+  "/Art_101_Land.png": ["Art_101_Land.png", "image/png"],
   "/Art_101_Planet.png": ["Art_101_Planet.png", "image/png"],
   "/Art_101_Planet_2.png": ["Art_101_Planet_2.png", "image/png"],
   "/Stars.png": ["Stars.png", "image/png"],
