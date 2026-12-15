@@ -34,6 +34,7 @@
   const planetPageImage = document.querySelector("#planet-page-image");
   const planetPageName = document.querySelector("#planet-page-name");
   const quoteOverlay = document.querySelector("#quote-overlay");
+  const seeAllPlanetsButton = document.querySelector("#see-all-planets");
   const characterCreator = document.querySelector("#character-creator");
   const characterDrawingCanvas = document.querySelector("#character-drawing");
   const characterClearButton = document.querySelector("#character-clear");
@@ -135,6 +136,15 @@
 
   if (quoteOverlay) {
     quoteOverlay.addEventListener("click", dismissQuoteOverlay, { once: true });
+  }
+
+  if (seeAllPlanetsButton) {
+    seeAllPlanetsButton.addEventListener("click", () => {
+      const showingPlanets = document.body.classList.toggle("show-all-planets");
+      seeAllPlanetsButton.setAttribute("aria-pressed", String(showingPlanets));
+      seeAllPlanetsButton.textContent = showingPlanets ? "Restore" : "See All Planets";
+      if (showingPlanets) dismissQuoteOverlay();
+    });
   }
 
   function isAvatarDataUrl(value) {
