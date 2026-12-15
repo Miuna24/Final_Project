@@ -30,6 +30,8 @@ const files = {
   "/Art_101_Land.png": ["Art_101_Land.png", "image/png"],
   "/Bins.png": ["Bins.png", "image/png"],
   "/Can.png": ["Can.png", "image/png"],
+  "/Seed.png": ["Seed.png", "image/png"],
+  "/Flower.png": ["Flower.png", "image/png"],
   "/Jar.png": ["Jar.png", "image/png"],
   "/Paper.png": ["Paper.png", "image/png"],
   "/Art_101_Planet.png": ["Art_101_Planet.png", "image/png"],

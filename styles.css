@@ -593,7 +593,16 @@ body[data-planet-id="northwest"] .planet-page__content {
   transition: opacity .35s ease;
 }
 
+body[data-planet-id="southeast"] .planet-page__content {
+  transition: opacity .35s ease;
+}
+
 body[data-planet-id="northwest"] .planet-page__content.is-dismissed {
+  opacity: 0;
+  pointer-events: none;
+}
+
+body[data-planet-id="southeast"] .planet-page__content.is-dismissed {
   opacity: 0;
   pointer-events: none;
 }
@@ -734,6 +743,162 @@ body[data-planet-id="northwest"] .planet-page__content.is-dismissed {
   height: 1px;
   opacity: 0;
   pointer-events: none;
+}
+
+body[data-planet-id="southeast"] .planet-southeast-garden {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: max(84px, 12vh);
+  width: min(340px, 88vw);
+  height: min(360px, 42vh);
+  transform: translateX(-50%);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .25s ease, visibility 0s linear .25s;
+  pointer-events: none;
+}
+
+body[data-planet-id="southeast"] .planet-southeast-garden.is-revealed {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity .25s ease, visibility 0s;
+}
+
+body[data-planet-id="southeast"] .planet-southeast-garden__seed {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 0;
+  width: clamp(110px, 14vw, 150px);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+
+body[data-planet-id="southeast"] .planet-southeast-garden__seed img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+body[data-planet-id="southeast"] .planet-southeast-garden__seed:focus-visible,
+body[data-planet-id="southeast"] .planet-southeast-garden__soil:focus-visible {
+  outline: 2px solid rgba(235, 248, 255, .9);
+  outline-offset: 3px;
+}
+
+body[data-planet-id="southeast"] .planet-southeast-garden__seed.is-planting {
+  animation: southeast-seed-plant .7s ease-in forwards;
+}
+
+@keyframes southeast-seed-plant {
+  70% { translate: 0 24px; scale: .6; opacity: .9; }
+  100% { translate: 0 42px; scale: .15; opacity: 0; }
+}
+
+body[data-planet-id="southeast"] .planet-southeast-garden__soil {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 0;
+  width: 88px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+
+body[data-planet-id="southeast"] .planet-southeast-garden__soil span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #3e3028 0%, #63442f 52%, rgba(84, 58, 39, 0) 76%);
+}
+
+body[data-planet-id="southeast"] .planet-southeast-garden__soil.is-watering span {
+  animation: southeast-soil-water .55s ease-out 2;
+}
+
+@keyframes southeast-soil-water {
+  50% { transform: scale(1.16); filter: brightness(1.45); }
+}
+
+body[data-planet-id="southeast"] .planet-southeast-garden__flower {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: -12%;
+  width: clamp(170px, 24vw, 260px);
+  max-width: 80vw;
+  aspect-ratio: 1;
+  object-fit: contain;
+  opacity: 0;
+  transform: translateX(-50%) scale(.08) translateY(28px);
+  transform-origin: 50% 88%;
+  pointer-events: none;
+}
+
+body[data-planet-id="southeast"] .planet-southeast-garden__flower.is-growing {
+  animation: southeast-flower-grow 1.4s cubic-bezier(.18, .75, .32, 1) both;
+}
+
+body[data-planet-id="southeast"] .planet-southeast-garden__flower.is-grown {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+
+@keyframes southeast-flower-grow {
+  0% { opacity: 0; transform: translate(-50%, 28px) scale(.08); }
+  65% { opacity: 1; transform: translate(-50%, -6px) scale(1.05); }
+  100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+body[data-planet-id="southeast"] .planet-southeast-status {
+  position: absolute;
+  z-index: 3;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  width: min(calc(100% - 24px), 420px);
+  margin: 0;
+  padding: 9px 14px;
+  border: 1px solid rgba(177, 220, 255, .28);
+  border-radius: 999px;
+  background: rgba(5, 14, 34, .78);
+  color: #e4f6ff;
+  font: 500 13px/1.35 "Segoe UI", "Helvetica Neue", sans-serif;
+  text-align: center;
+  transform: translateX(-50%);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .25s ease, visibility 0s linear .25s;
+  pointer-events: none;
+}
+
+body[data-planet-id="southeast"] .planet-southeast-status.is-revealed {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity .25s ease, visibility 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-planet-id="southeast"] .planet-page__content,
+  body[data-planet-id="southeast"] .planet-southeast-garden,
+  body[data-planet-id="southeast"] .planet-southeast-status {
+    transition: none;
+  }
 }
 
 .shape-token {

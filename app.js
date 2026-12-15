@@ -192,6 +192,90 @@
     planetPage.addEventListener("pointerdown", dismissText);
   }
 
+  function initializeSoutheastTextDismissal() {
+    if (currentPlanetId !== "southeast" || !planetPage) return;
+    const content = planetPage.querySelector(".planet-page__content");
+    const garden = planetPage.querySelector(".planet-southeast-garden");
+    const status = planetPage.querySelector("#planet-southeast-status");
+    if (!content || !garden || !status) return;
+
+    const revealPlanting = () => {
+      garden.classList.add("is-revealed");
+      garden.removeAttribute("aria-hidden");
+      status.classList.add("is-revealed");
+      status.removeAttribute("aria-hidden");
+      status.textContent = "The words disappeared. Tap the seed to plant it.";
+    };
+
+    const dismissText = (event) => {
+      if (event.target instanceof Element && event.target.closest(".planet-page__back")) return;
+      const revealAfterFade = (transitionEvent) => {
+        if (transitionEvent.target !== content || transitionEvent.propertyName !== "opacity") return;
+        content.removeEventListener("transitionend", revealAfterFade);
+        revealPlanting();
+      };
+      content.addEventListener("transitionend", revealAfterFade);
+      content.classList.add("is-dismissed");
+      content.setAttribute("aria-hidden", "true");
+      planetPage.removeEventListener("click", dismissText);
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        content.removeEventListener("transitionend", revealAfterFade);
+        revealPlanting();
+      }
+    };
+    planetPage.addEventListener("click", dismissText);
+  }
+
+  function initializeSoutheastPlanting() {
+    if (currentPlanetId !== "southeast" || !planetPage) return;
+    const seed = planetPage.querySelector(".planet-southeast-garden__seed");
+    const soil = planetPage.querySelector(".planet-southeast-garden__soil");
+    const flower = planetPage.querySelector(".planet-southeast-garden__flower");
+    const status = planetPage.querySelector("#planet-southeast-status");
+    if (!seed || !soil || !flower || !status) return;
+
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const showPlantedSeed = () => {
+      seed.hidden = true;
+      soil.hidden = false;
+      status.textContent = "The seed is planted. Tap the soil to water it.";
+      soil.focus();
+    };
+    const finishBloom = () => {
+      flower.classList.remove("is-growing");
+      flower.classList.add("is-grown");
+      soil.hidden = true;
+      status.textContent = "Your flower has bloomed.";
+      status.focus();
+    };
+
+    seed.addEventListener("click", () => {
+      seed.disabled = true;
+      status.textContent = "Planting the seed...";
+      if (prefersReducedMotion) {
+        showPlantedSeed();
+        return;
+      }
+
+      seed.classList.add("is-planting");
+      seed.addEventListener("animationend", showPlantedSeed, { once: true });
+    });
+
+    soil.addEventListener("click", () => {
+      soil.disabled = true;
+      flower.hidden = false;
+      status.textContent = "Watering the seed...";
+      if (prefersReducedMotion) {
+        finishBloom();
+        return;
+      }
+
+      soil.classList.add("is-watering");
+      window.requestAnimationFrame(() => flower.classList.add("is-growing"));
+      flower.addEventListener("animationend", finishBloom, { once: true });
+    });
+  }
+
   function initializeNorthwestSorting() {
     if (currentPlanetId !== "northwest" || !planetPage) return;
     const items = [...planetPage.querySelectorAll(".planet-page__ground-item[data-sort-item]")];
@@ -1547,6 +1631,8 @@
   }
   initializePlanetPage();
   initializeNorthwestTextDismissal();
+  initializeSoutheastTextDismissal();
+  initializeSoutheastPlanting();
   initializeNorthwestSorting();
   initializeCharacterCreator();
   if (isMain) {
