@@ -199,8 +199,8 @@
     const status = planetPage.querySelector("#planet-sorting-status");
     if (!status || items.length === 0 || bins.length === 0) return;
 
-    const validBinsForItem = { jar: ["blue"], paper: ["green", "blue"], wrapper: ["red"] };
-    const itemNames = { jar: "jar", paper: "paper", wrapper: "wrapper" };
+    const validBinsForItem = { jar: ["blue"], paper: ["green", "blue"], wrapper: ["red"], can: ["green"] };
+    const itemNames = { jar: "jar", paper: "paper", wrapper: "wrapper", can: "can" };
     const binNames = { red: "red trash bin", green: "green recycling bin", blue: "blue reusable bin" };
     let selectedItem = null;
     let sortedCount = 0;
