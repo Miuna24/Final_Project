@@ -13,6 +13,13 @@ const files = {
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
   "/Exercise5_Part1.mp4": ["Exercise5_Part1.mp4", "video/mp4"],
   "/Stars.jpg": ["Stars.jpg", "image/jpeg"],
+  "/Art_101_Background.png": ["Art_101_Background.png", "image/png"],
+  "/Art_101_Planet.png": ["Art_101_Planet.png", "image/png"],
+  "/Art_101_Planet_2.png": ["Art_101_Planet_2.png", "image/png"],
+  "/Stars.png": ["Stars.png", "image/png"],
+  "/Stars_2.png": ["Stars_2.png", "image/png"],
+  "/Stars_3.png": ["Stars_3.png", "image/png"],
+  "/Stars_Shine.png": ["Stars_Shine.png", "image/png"],
 };
 const maxAvatarDataUrlLength = 30000;
 const avatarDataUrlPattern = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
@@ -35,7 +42,7 @@ const server = http.createServer((request, response) => {
 
     const headers = {
       "Content-Type": entry[1],
-      "Cache-Control": entry[1] === "image/jpeg" ? "public, max-age=3600" : "no-store",
+      "Cache-Control": entry[1].startsWith("image/") ? "public, max-age=3600" : "no-store",
       "X-Content-Type-Options": "nosniff",
     };
     if (entry[1] === "video/mp4") {

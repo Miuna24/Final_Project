@@ -5,11 +5,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#031522">
     <meta name="description" content="An interactive stream of glowing water.">
-    <title>Glowing Current</title>
+    <title>Stars of Dreams</title>
     <link rel="stylesheet" href="/styles.css">
     <script src="/app.js" defer></script>
   </head>
   <body data-mode="participant">
+    <div class="space-scene" aria-hidden="true">
+      <img class="space-scene__sky" src="/Art_101_Background.png" alt="">
+      <img class="space-scene__planet space-scene__planet--home" src="/Art_101_Planet.png" alt="">
+      <img class="space-scene__planet space-scene__planet--northwest" src="/Art_101_Planet_2.png" alt="">
+      <img class="space-scene__planet space-scene__planet--northeast" src="/Art_101_Planet.png" alt="">
+      <img class="space-scene__planet space-scene__planet--southwest" src="/Art_101_Planet_2.png" alt="">
+      <img class="space-scene__planet space-scene__planet--southeast" src="/Art_101_Planet_2.png" alt="">
+      <img class="space-scene__stars space-scene__stars--cluster-one" src="/Stars.png" alt="">
+      <img class="space-scene__stars space-scene__stars--cluster-two" src="/Stars_2.png" alt="">
+      <img class="space-scene__stars space-scene__stars--southwest" src="/Stars_2.png" alt="">
+      <img class="space-scene__stars space-scene__stars--star" src="/Stars_3.png" alt="">
+      <img class="space-scene__stars space-scene__stars--shine-one" src="/Stars_Shine.png" alt="">
+      <img class="space-scene__stars space-scene__stars--shine-two" src="/Stars_Shine.png" alt="">
+      <img class="space-scene__stars space-scene__stars--shine-three" src="/Stars_Shine.png" alt="">
+    </div>
     <section id="character-creator" class="character-creator" aria-label="Create your character">
       <canvas id="character-drawing" width="512" height="512" aria-label="Draw your character"></canvas>
       <div class="character-tools" role="toolbar" aria-label="Character drawing tools">
@@ -32,6 +47,11 @@
       </div>
     </section>
     <canvas id="water" aria-label="Interactive glowing water"></canvas>
+    <img class="water-star water-star--one" src="/Stars.png" alt="" aria-hidden="true">
+    <img class="water-star water-star--two" src="/Stars.png" alt="" aria-hidden="true">
+    <img class="water-star water-star--three" src="/Stars.png" alt="" aria-hidden="true">
+    <img class="water-star water-star--four" src="/Stars.png" alt="" aria-hidden="true">
+    <img class="water-star water-star--five" src="/Stars.png" alt="" aria-hidden="true">
     <video id="shape-source" class="shape-video-source" src="/Exercise5_Part1.mp4" muted autoplay loop playsinline preload="auto" aria-hidden="true"></video>
     <div class="shape-field">
       <button class="shape-token shape-token--one" type="button" aria-label="Transform floating shape into a star">

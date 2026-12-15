@@ -615,6 +615,58 @@
       context.fill();
     }
     context.shadowBlur = 0;
+    drawPartingReveal(time);
+  }
+
+  function drawPartingReveal(time) {
+    if (isMain || parts.size === 0) return;
+
+    context.save();
+    context.globalCompositeOperation = "destination-out";
+    context.shadowColor = "rgba(0, 0, 0, 1)";
+
+    for (const part of parts.values()) {
+      const fade = partFade(part, time);
+      if (fade <= 0) continue;
+
+      const centerX = part.x * width;
+      const centerY = part.y * height;
+      const radiusX = Math.max(30, Math.min(62, width * .075));
+      const radiusY = Math.max(55, Math.min(150, height * .11));
+      const top = centerY - radiusY * 2;
+      const bottom = centerY + radiusY * 3;
+      const leftEdge = [];
+      const rightEdge = [];
+      const steps = 40;
+
+      for (let step = 0; step <= steps; step += 1) {
+        const progress = step / steps;
+        const y = top + (bottom - top) * progress;
+        const offsetY = y - centerY;
+        const verticalFlow = offsetY < 0
+          ? smoothStep((offsetY + radiusY * 2) / (radiusY * 2))
+          : 1 - smoothStep(offsetY / (radiusY * 3));
+        const wave = Math.sin(offsetY / radiusY * 1.6 + time * .002 + part.x * 8);
+        const revealX = centerX + wave * radiusX * .12 * verticalFlow;
+        const halfWidth = radiusX * (1.15 + Math.sin(time * .002 + progress * 10) * .08) * verticalFlow;
+        leftEdge.push([revealX - halfWidth, y]);
+        rightEdge.push([revealX + halfWidth, y]);
+      }
+
+      context.beginPath();
+      leftEdge.forEach(([x, y], index) => {
+        if (index === 0) context.moveTo(x, y);
+        else context.lineTo(x, y);
+      });
+      rightEdge.reverse().forEach(([x, y]) => context.lineTo(x, y));
+      context.closePath();
+      context.globalAlpha = fade;
+      context.shadowBlur = Math.min(18, radiusX * .24);
+      context.fillStyle = "#000";
+      context.fill();
+    }
+
+    context.restore();
   }
 
   function drawPartRings(time) {
