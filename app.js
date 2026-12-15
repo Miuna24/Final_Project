@@ -178,6 +178,20 @@
     planetPage.hidden = false;
   }
 
+  function initializeNorthwestTextDismissal() {
+    if (currentPlanetId !== "northwest" || !planetPage) return;
+    const content = planetPage.querySelector(".planet-page__content");
+    if (!content) return;
+
+    const dismissText = (event) => {
+      if (event.target instanceof Element && event.target.closest(".planet-page__back")) return;
+      content.classList.add("is-dismissed");
+      content.setAttribute("aria-hidden", "true");
+      planetPage.removeEventListener("pointerdown", dismissText);
+    };
+    planetPage.addEventListener("pointerdown", dismissText);
+  }
+
   for (const [planetId, button] of planetEntryButtons) {
     button.addEventListener("click", () => {
       window.location.assign(`/planet-${encodeURIComponent(planetId)}.html`);
@@ -1442,6 +1456,7 @@
     if (isAvatarDataUrl(savedAvatar)) setLocalAvatar(savedAvatar);
   }
   initializePlanetPage();
+  initializeNorthwestTextDismissal();
   initializeCharacterCreator();
   if (isMain) {
     window.addEventListener("pointerdown", activateAudio);

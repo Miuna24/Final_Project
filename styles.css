@@ -423,6 +423,45 @@ body[data-planet-page="true"] #water {
   object-position: center;
 }
 
+body[data-planet-id="northwest"] .planet-page__bins {
+  position: absolute;
+  z-index: 1;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 50%;
+  width: clamp(260px, 38vw, 520px);
+  height: auto;
+  transform: translate(-50%, 30%);
+  pointer-events: none;
+  user-select: none;
+}
+
+body[data-planet-id="northwest"] .planet-page__ground-item {
+  position: absolute;
+  z-index: 1;
+  width: clamp(96px, 10vw, 138px);
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+}
+
+body[data-planet-id="northwest"] .planet-page__ground-item--jar {
+  bottom: 18%;
+  left: 18%;
+  transform: translate(-50%, 12.5%) rotate(-8deg);
+}
+
+body[data-planet-id="northwest"] .planet-page__ground-item--paper {
+  bottom: 17%;
+  left: 78%;
+  transform: translate(-50%, 19.4%) rotate(6deg);
+}
+
+body[data-planet-id="northwest"] .planet-page__ground-item--wrapper {
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 15%;
+  transform: translate(-50%, 17.8%) rotate(-12deg);
+}
+
 .planet-page__visually-hidden {
   position: absolute;
   width: 1px;
@@ -449,6 +488,15 @@ body[data-planet-page="true"] #water {
   box-shadow: 0 12px 40px rgba(0, 0, 0, .3);
   backdrop-filter: blur(8px);
   text-align: center;
+}
+
+body[data-planet-id="northwest"] .planet-page__content {
+  transition: opacity .35s ease;
+}
+
+body[data-planet-id="northwest"] .planet-page__content.is-dismissed {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .planet-page__content--center {
@@ -881,6 +929,30 @@ body[data-mode="main"] .floating-star-art--three {
   .character-action {
     width: 36px;
     height: 36px;
+  }
+
+  body[data-planet-id="northwest"] .planet-page__bins {
+    width: min(80vw, 300px);
+  }
+
+  body[data-planet-id="northwest"] .planet-page__ground-item {
+    width: clamp(84px, 25vw, 110px);
+  }
+
+  body[data-planet-id="northwest"] .planet-page__ground-item--jar {
+    bottom: 19%;
+    left: 18%;
+  }
+
+  body[data-planet-id="northwest"] .planet-page__ground-item--paper {
+    bottom: 18%;
+    left: 80%;
+  }
+
+  body[data-planet-id="northwest"] .planet-page__ground-item--wrapper {
+    width: clamp(84px, 22vw, 96px);
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: 10%;
   }
 }
 

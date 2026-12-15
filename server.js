@@ -28,12 +28,16 @@ const files = {
   "/Stars.jpg": ["Stars.jpg", "image/jpeg"],
   "/Art_101_Background.png": ["Art_101_Background.png", "image/png"],
   "/Art_101_Land.png": ["Art_101_Land.png", "image/png"],
+  "/Bins.png": ["Bins.png", "image/png"],
+  "/Jar.png": ["Jar.png", "image/png"],
+  "/Paper.png": ["Paper.png", "image/png"],
   "/Art_101_Planet.png": ["Art_101_Planet.png", "image/png"],
   "/Art_101_Planet_2.png": ["Art_101_Planet_2.png", "image/png"],
   "/Stars.png": ["Stars.png", "image/png"],
   "/Stars_2.png": ["Stars_2.png", "image/png"],
   "/Stars_3.png": ["Stars_3.png", "image/png"],
   "/Stars_Shine.png": ["Stars_Shine.png", "image/png"],
+  "/Wrapper.png": ["Wrapper.png", "image/png"],
 };
 const planetPages = new Map(Object.entries(planetPageEntries));
 const maxAvatarDataUrlLength = 30000;
