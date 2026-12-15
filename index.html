@@ -34,6 +34,11 @@
           <button class="character-color" type="button" data-color="#ff9fc9" aria-label="Pink"></button>
           <button class="character-color" type="button" data-color="#bba8ff" aria-label="Violet"></button>
         </div>
+        <button id="character-undo" class="character-action" type="button" aria-label="Undo last stroke" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 14 4 9l5-5M4 9h9a7 7 0 1 1-5 12"></path>
+          </svg>
+        </button>
         <button id="character-clear" class="character-action" type="button" aria-label="Clear drawing">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m3 3v7m6-7v7"></path>
@@ -89,12 +94,5 @@
         </svg>
       </button>
     </div>
-
-    <button id="quote-overlay" class="quote-overlay" type="button" aria-label="Dismiss quotation">
-      <span class="quote-content">
-        <span class="quote-text">“For my part I know nothing with any certainty, but the sight of the stars makes me dream”</span>
-        <span class="quote-author">— Vincent van Gogh</span>
-      </span>
-    </button>
   </body>
 </html>

@@ -33,10 +33,10 @@
   const planetPage = document.querySelector("#planet-page");
   const planetPageImage = document.querySelector("#planet-page-image");
   const planetPageName = document.querySelector("#planet-page-name");
-  const quoteOverlay = document.querySelector("#quote-overlay");
   const seeAllPlanetsButton = document.querySelector("#see-all-planets");
   const characterCreator = document.querySelector("#character-creator");
   const characterDrawingCanvas = document.querySelector("#character-drawing");
+  const characterUndoButton = document.querySelector("#character-undo");
   const characterClearButton = document.querySelector("#character-clear");
   const characterContinueButton = document.querySelector("#character-continue");
   const characterColorButtons = document.querySelectorAll(".character-color");
@@ -55,6 +55,7 @@
   const shapeTokens = document.querySelectorAll(".shape-token");
   const floatingStarArtwork = document.querySelectorAll(".floating-star-art");
   const characterStorageKey = "lumen-tide-character-v1";
+  const characterSetupStorageKey = "lumen-tide-character-setup-v1";
   const maxAvatarDataUrlLength = 30000;
   const random = (min, max) => min + Math.random() * (max - min);
   let shapeFrameTime = -1;
@@ -63,6 +64,9 @@
   let previousCharacterPoint = null;
   let characterColor = "#c8f2ff";
   let hasCharacterDrawing = false;
+  let characterBaseImage = null;
+  let currentCharacterStroke = null;
+  const characterStrokes = [];
 
   if (floatingStarArtwork.length > 0) {
     const source = new Image();
@@ -126,24 +130,11 @@
   const shapeMorphs = new WeakMap();
   const transfers = new Map();
 
-  function dismissQuoteOverlay() {
-    if (!quoteOverlay || quoteOverlay.disabled) return;
-    quoteOverlay.disabled = true;
-    quoteOverlay.setAttribute("aria-hidden", "true");
-    quoteOverlay.classList.add("is-dismissed");
-    window.setTimeout(() => quoteOverlay.remove(), 900);
-  }
-
-  if (quoteOverlay) {
-    quoteOverlay.addEventListener("click", dismissQuoteOverlay, { once: true });
-  }
-
   if (seeAllPlanetsButton) {
     seeAllPlanetsButton.addEventListener("click", () => {
       const showingPlanets = document.body.classList.toggle("show-all-planets");
       seeAllPlanetsButton.setAttribute("aria-pressed", String(showingPlanets));
       seeAllPlanetsButton.textContent = showingPlanets ? "Restore" : "See All Planets";
-      if (showingPlanets) dismissQuoteOverlay();
     });
   }
 
@@ -215,6 +206,39 @@
     };
   }
 
+  function drawCharacterStroke(stroke) {
+    const [firstPoint, ...remainingPoints] = stroke.points;
+    characterContext.strokeStyle = stroke.color;
+    characterContext.fillStyle = stroke.color;
+    characterContext.lineWidth = 20;
+    characterContext.lineCap = "round";
+    characterContext.lineJoin = "round";
+    if (remainingPoints.length === 0) {
+      characterContext.beginPath();
+      characterContext.arc(firstPoint.x, firstPoint.y, 10, 0, Math.PI * 2);
+      characterContext.fill();
+      return;
+    }
+
+    characterContext.beginPath();
+    characterContext.moveTo(firstPoint.x, firstPoint.y);
+    for (const point of remainingPoints) {
+      characterContext.lineTo(point.x, point.y);
+    }
+    characterContext.stroke();
+  }
+
+  function redrawCharacterDrawing() {
+    characterContext.clearRect(0, 0, characterDrawingCanvas.width, characterDrawingCanvas.height);
+    if (characterBaseImage) {
+      characterContext.drawImage(characterBaseImage, 0, 0, characterDrawingCanvas.width, characterDrawingCanvas.height);
+    }
+    characterStrokes.forEach(drawCharacterStroke);
+    hasCharacterDrawing = Boolean(characterBaseImage) || characterStrokes.length > 0;
+    characterContinueButton.disabled = !hasCharacterDrawing;
+    characterUndoButton.disabled = characterStrokes.length === 0;
+  }
+
   function finishCharacterDrawing() {
     if (!hasCharacterDrawing || !characterContext || !characterCreator) return;
 
@@ -234,10 +258,19 @@
     }
 
     setLocalAvatar(data);
+    let avatarSaved = false;
     try {
       window.localStorage.setItem(characterStorageKey, data);
+      avatarSaved = true;
     } catch (error) {
       console.error("Could not save the character on this device.", error);
+    }
+    if (avatarSaved) {
+      try {
+        window.localStorage.setItem(characterSetupStorageKey, "complete");
+      } catch (error) {
+        console.error("Could not save character setup status on this device.", error);
+      }
     }
 
     characterCreator.classList.add("is-dismissed");
@@ -258,13 +291,30 @@
     }
 
     const savedAvatar = readSavedAvatar();
+    let setupComplete = false;
+    try {
+      setupComplete = window.localStorage.getItem(characterSetupStorageKey) === "complete";
+    } catch (error) {
+      console.error("Could not read character setup status from this device.", error);
+    }
+    const navigationEntries = window.performance.getEntriesByType("navigation");
+    const isPageRefresh = navigationEntries.length > 0 && navigationEntries[0].type === "reload";
+    if (isAvatarDataUrl(savedAvatar) && setupComplete && !isPageRefresh) {
+      setLocalAvatar(savedAvatar);
+      characterCreator.hidden = true;
+      characterCreator.setAttribute("aria-hidden", "true");
+      return;
+    }
+
     characterContinueButton.disabled = true;
+    characterUndoButton.disabled = true;
     if (isAvatarDataUrl(savedAvatar)) {
       setLocalAvatar(savedAvatar);
       characterDrawingCanvas.style.pointerEvents = "none";
       characterDrawingCanvas.setAttribute("aria-disabled", "true");
       const savedImage = new Image();
       savedImage.addEventListener("load", () => {
+        characterBaseImage = savedImage;
         characterContext.drawImage(savedImage, 0, 0, characterDrawingCanvas.width, characterDrawingCanvas.height);
         hasCharacterDrawing = true;
         characterContinueButton.disabled = false;
@@ -284,6 +334,8 @@
       characterPointerId = event.pointerId;
       characterDrawingCanvas.setPointerCapture(event.pointerId);
       previousCharacterPoint = characterPoint(event);
+      currentCharacterStroke = { color: characterColor, points: [previousCharacterPoint] };
+      characterStrokes.push(currentCharacterStroke);
       characterContext.strokeStyle = characterColor;
       characterContext.fillStyle = characterColor;
       characterContext.lineWidth = 20;
@@ -294,11 +346,13 @@
       characterContext.fill();
       hasCharacterDrawing = true;
       characterContinueButton.disabled = false;
+      characterUndoButton.disabled = false;
     });
     characterDrawingCanvas.addEventListener("pointermove", (event) => {
       if (event.pointerId !== characterPointerId || !previousCharacterPoint) return;
       event.preventDefault();
       const point = characterPoint(event);
+      currentCharacterStroke.points.push(point);
       characterContext.strokeStyle = characterColor;
       characterContext.lineWidth = 20;
       characterContext.beginPath();
@@ -311,13 +365,24 @@
       if (event.pointerId !== characterPointerId) return;
       characterPointerId = null;
       previousCharacterPoint = null;
+      currentCharacterStroke = null;
     };
     characterDrawingCanvas.addEventListener("pointerup", stopCharacterDrawing);
     characterDrawingCanvas.addEventListener("pointercancel", stopCharacterDrawing);
+    characterUndoButton.addEventListener("click", () => {
+      if (characterStrokes.length === 0) return;
+      characterStrokes.pop();
+      currentCharacterStroke = null;
+      redrawCharacterDrawing();
+    });
     characterClearButton.addEventListener("click", () => {
       characterContext.clearRect(0, 0, characterDrawingCanvas.width, characterDrawingCanvas.height);
+      characterBaseImage = null;
+      characterStrokes.length = 0;
+      currentCharacterStroke = null;
       hasCharacterDrawing = false;
       characterContinueButton.disabled = true;
+      characterUndoButton.disabled = true;
     });
     characterColorButtons.forEach((button) => {
       button.addEventListener("click", () => {
@@ -1246,8 +1311,7 @@
   function hoverPlanetEntry(event) {
     const characterCreatorOpen = characterCreator && !characterCreator.hidden &&
       !characterCreator.classList.contains("is-dismissed");
-    const quoteOverlayOpen = quoteOverlay && !quoteOverlay.classList.contains("is-dismissed");
-    if (pointer || event.pointerType === "touch" || characterCreatorOpen || quoteOverlayOpen) return;
+    if (pointer || event.pointerType === "touch" || characterCreatorOpen) return;
     revealPlanetAtPoint(coordinates(event), false);
   }
 
