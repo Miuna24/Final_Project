@@ -538,8 +538,11 @@
       Math.max(width, height) * .8,
     );
 
-    context.fillStyle = isMain ? "#030817" : "#031522";
-    context.fillRect(0, 0, width, height);
+    if (isMain) context.clearRect(0, 0, width, height);
+    else {
+      context.fillStyle = "#031522";
+      context.fillRect(0, 0, width, height);
+    }
     if (isMain) {
       glow.addColorStop(0, `hsla(${surgeHue}, 100%, 53%, ${.08 + energy * .2})`);
       glow.addColorStop(.4, `hsla(${(surgeHue + 72) % 360}, 95%, 42%, ${.035 + energy * .1})`);
