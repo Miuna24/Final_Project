@@ -8,4 +8,6 @@ To invite participants on the same Wi-Fi network, share the host computer's loca
 
 Each visit to the participant page, including after a refresh, opens the character canvas. The previous drawing is loaded so participants can add to it or clear it and start again. The character stays hidden until they part the water, then appears over their touch rings on their device and on the shared display.
 
-On the shared display, click or tap once to enable audio, as required by browser autoplay policies. A soft ambient tone swells with the shared current, with piano-like notes following the glowing strands while they move and fading when they settle.
+Participants can part the water to reveal planets, then tap a revealed planet to open its own HTML page (for example, `/planet-home.html`). Their saved character appears on that planet in the shared display while they are visiting; returning to the star scene or disconnecting clears their location.
+
+On the shared display, click or tap once to enable audio, as required by browser autoplay policies. A soft ambient tone responds to participant activity.

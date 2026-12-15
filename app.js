@@ -1,6 +1,37 @@
 (() => {
+  const isMain = document.body.dataset.mode === "main";
+  const isPlanetPage = document.body.dataset.planetPage === "true";
+  const planetDefinitions = {
+    home: { name: "Home Planet", image: "/Art_101_Planet.png" },
+    northwest: { name: "Northwest Planet", image: "/Art_101_Planet_2.png" },
+    northeast: { name: "Northeast Planet", image: "/Art_101_Planet.png" },
+    southwest: { name: "Southwest Planet", image: "/Art_101_Planet_2.png" },
+    southeast: { name: "Southeast Planet", image: "/Art_101_Planet_2.png" },
+  };
+  const planetPath = /^\/planet-([a-z]+)\.html$/.exec(window.location.pathname);
+  const requestedPlanetId = document.body.dataset.planetId ||
+    (planetPath ? planetPath[1] : new URLSearchParams(window.location.search).get("planet"));
+  const currentPlanetId = isPlanetPage ? requestedPlanetId : null;
+  if (isPlanetPage && !Object.prototype.hasOwnProperty.call(planetDefinitions, currentPlanetId)) {
+    window.location.replace("/");
+    return;
+  }
+
   const canvas = document.querySelector("#water");
   const context = canvas.getContext("2d");
+  const planetSceneElements = new Map(
+    [...document.querySelectorAll(".space-scene__planet[data-planet-id]")]
+      .map((element) => [element.dataset.planetId, element]),
+  );
+  const planetEntryLayer = document.querySelector("#planet-entry-layer");
+  const planetEntryButtons = new Map(
+    [...document.querySelectorAll(".planet-entry[data-planet-entry]")]
+      .map((button) => [button.dataset.planetEntry, button]),
+  );
+  const planetNavigationHint = document.querySelector("#planet-navigation-hint");
+  const planetPage = document.querySelector("#planet-page");
+  const planetPageImage = document.querySelector("#planet-page-image");
+  const planetPageName = document.querySelector("#planet-page-name");
   const quoteOverlay = document.querySelector("#quote-overlay");
   const characterCreator = document.querySelector("#character-creator");
   const characterDrawingCanvas = document.querySelector("#character-drawing");
@@ -21,7 +52,6 @@
   }
   const shapeTokens = document.querySelectorAll(".shape-token");
   const floatingStarArtwork = document.querySelectorAll(".floating-star-art");
-  const isMain = document.body.dataset.mode === "main";
   const characterStorageKey = "lumen-tide-character-v1";
   const maxAvatarDataUrlLength = 30000;
   const random = (min, max) => min + Math.random() * (max - min);
@@ -88,6 +118,8 @@
   const floatingStars = [];
   const ambientOscillators = [];
   const participantAvatars = new Map();
+  const participantLocations = new Map();
+  const planetEntryPositions = new Map();
   const shapeMorphs = new WeakMap();
   const transfers = new Map();
 
@@ -109,6 +141,19 @@
       /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
   }
 
+  function readSavedAvatar() {
+    let savedAvatar = null;
+    try {
+      savedAvatar = window.localStorage.getItem(characterStorageKey);
+    } catch (error) {
+      console.error("Could not read the saved character from this device.", error);
+    }
+    if (savedAvatar !== null && !isAvatarDataUrl(savedAvatar)) {
+      console.warn("The saved character was invalid; draw a new one to continue.");
+    }
+    return savedAvatar;
+  }
+
   function setLocalAvatar(data) {
     localAvatarData = data;
     const image = new Image();
@@ -117,6 +162,22 @@
     }, { once: true });
     image.addEventListener("error", () => console.error("Could not load the saved character."), { once: true });
     image.src = data;
+  }
+
+  function initializePlanetPage() {
+    if (!planetPage || !currentPlanetId) return;
+    const planet = planetDefinitions[currentPlanetId];
+    planetPageImage.src = planet.image;
+    planetPageImage.alt = planet.name;
+    planetPageName.textContent = planet.name;
+    document.title = `${planet.name} | Stars of Dreams`;
+    planetPage.hidden = false;
+  }
+
+  for (const [planetId, button] of planetEntryButtons) {
+    button.addEventListener("click", () => {
+      window.location.assign(`/planet-${encodeURIComponent(planetId)}.html`);
+    });
   }
 
   function setParticipantAvatar(participantId, data) {
@@ -183,12 +244,7 @@
       return;
     }
 
-    let savedAvatar = null;
-    try {
-      savedAvatar = window.localStorage.getItem(characterStorageKey);
-    } catch (error) {
-      console.error("Could not read the saved character from this device.", error);
-    }
+    const savedAvatar = readSavedAvatar();
     characterContinueButton.disabled = true;
     if (isAvatarDataUrl(savedAvatar)) {
       setLocalAvatar(savedAvatar);
@@ -208,8 +264,6 @@
         characterDrawingCanvas.removeAttribute("aria-disabled");
       }, { once: true });
       savedImage.src = savedAvatar;
-    } else if (savedAvatar !== null) {
-      console.warn("The saved character was invalid; draw a new one to continue.");
     }
 
     characterDrawingCanvas.addEventListener("pointerdown", (event) => {
@@ -286,6 +340,9 @@
     canvas.width = Math.round(width * pixelRatio);
     canvas.height = Math.round(height * pixelRatio);
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    for (const [planetId, anchor] of planetEntryPositions) {
+      positionPlanetEntry(planetId, anchor);
+    }
 
     if (!isMain && floatingStars.length === 0) {
       for (let i = 0; i < 19; i += 1) {
@@ -708,6 +765,63 @@
     }
   }
 
+  function drawPlanetVisitors() {
+    if (!isMain) return;
+
+    const visitorsByPlanet = new Map();
+    for (const [participantId, planetId] of participantLocations) {
+      const avatar = participantAvatars.get(participantId);
+      if (!avatar || !avatar.complete || avatar.naturalWidth === 0) continue;
+      if (!visitorsByPlanet.has(planetId)) visitorsByPlanet.set(planetId, []);
+      visitorsByPlanet.get(planetId).push([participantId, avatar]);
+    }
+
+    for (const [planetId, visitors] of visitorsByPlanet) {
+      const planet = planetSceneElements.get(planetId);
+      if (!planet) continue;
+      const bounds = planet.getBoundingClientRect();
+      const left = Math.max(0, bounds.left);
+      const right = Math.min(width, bounds.right);
+      const top = Math.max(0, bounds.top);
+      const bottom = Math.min(height, bounds.bottom);
+      const visibleWidth = right - left;
+      const visibleHeight = bottom - top;
+      if (visibleWidth <= 0 || visibleHeight <= 0) continue;
+
+      visitors.sort(([first], [second]) => first.localeCompare(second));
+      const columns = Math.max(1, Math.min(visitors.length, Math.floor(visibleWidth / 54)));
+      const rows = Math.ceil(visitors.length / columns);
+      const cellWidth = visibleWidth / columns;
+      const cellHeight = visibleHeight / rows;
+      const avatarSize = Math.max(18, Math.min(48, width * .035, cellWidth * .76, cellHeight * .76));
+
+      visitors.forEach(([, avatar], index) => {
+        const column = index % columns;
+        const row = Math.floor(index / columns);
+        const x = left + cellWidth * (column + .5);
+        const y = top + cellHeight * (row + .5);
+        const radius = avatarSize / 2;
+        context.save();
+        context.beginPath();
+        context.arc(x, y, radius, 0, Math.PI * 2);
+        context.fillStyle = "rgba(3, 14, 30, .78)";
+        context.shadowColor = "rgba(168, 224, 255, .9)";
+        context.shadowBlur = 12;
+        context.fill();
+        context.shadowBlur = 0;
+        context.clip();
+        context.drawImage(avatar, x - radius, y - radius, avatarSize, avatarSize);
+        context.restore();
+
+        context.beginPath();
+        context.arc(x, y, radius, 0, Math.PI * 2);
+        context.strokeStyle = "rgba(214, 242, 255, .92)";
+        context.lineWidth = 1.5;
+        context.stroke();
+      });
+    }
+  }
+
   function energyHue(time) {
     return (Math.sin(time * .00017) * 55 + activity * 105 + 360) % 360;
   }
@@ -829,10 +943,11 @@
     }
     updateParts(delta);
     context.clearRect(0, 0, width, height);
-    if (!isMain) drawWater(time);
+    if (!isMain && !isPlanetPage) drawWater(time);
     drawShapeTokens(time);
     drawStars(time, delta);
     drawPartRings(time);
+    drawPlanetVisitors();
     drawBursts(time);
     drawDraggedStar(time);
     requestAnimationFrame(animate);
@@ -843,7 +958,10 @@
     const view = isMain ? "main" : "participant";
     socket = new WebSocket(`${scheme}//${window.location.host}/?view=${view}`);
     socket.addEventListener("open", () => {
-      if (!isMain && localAvatarData) send({ type: "avatar", data: localAvatarData });
+      if (!isMain) {
+        if (localAvatarData) send({ type: "avatar", data: localAvatarData });
+        send({ type: "location", planetId: currentPlanetId });
+      }
     });
     socket.addEventListener("close", () => window.setTimeout(connect, 1500));
     socket.addEventListener("error", () => socket.close());
@@ -945,6 +1063,23 @@
     if (message.type === "avatar-remove") {
       if (isMain && typeof message.participantId === "string") {
         participantAvatars.delete(message.participantId);
+        participantLocations.delete(message.participantId);
+      }
+      return;
+    }
+    if (message.type === "location") {
+      if (isMain && typeof message.participantId === "string") {
+        if (Object.prototype.hasOwnProperty.call(planetDefinitions, message.planetId)) {
+          participantLocations.set(message.participantId, message.planetId);
+        } else if (message.planetId === null) {
+          participantLocations.delete(message.participantId);
+        }
+      }
+      return;
+    }
+    if (message.type === "location-remove") {
+      if (isMain && typeof message.participantId === "string") {
+        participantLocations.delete(message.participantId);
       }
       return;
     }
@@ -1003,6 +1138,49 @@
     return { x: (event.clientX - bounds.left) / bounds.width, y: (event.clientY - bounds.top) / bounds.height };
   }
 
+  function revealPlanetAtPoint(point) {
+    if (isMain || isPlanetPage) return;
+    const x = point.x * width;
+    const y = point.y * height;
+    const planet = [...planetSceneElements.entries()].reduce((nearest, candidate) => {
+      const [, element] = candidate;
+      const bounds = element.getBoundingClientRect();
+      if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return nearest;
+      const distance = Math.hypot(x - (bounds.left + bounds.width / 2), y - (bounds.top + bounds.height / 2));
+      return !nearest || distance < nearest.distance ? { candidate, distance } : nearest;
+    }, null)?.candidate;
+    if (!planet) return;
+
+    const [planetId, element] = planet;
+    const button = planetEntryButtons.get(planetId);
+    if (!button) return;
+    const bounds = element.getBoundingClientRect();
+    const anchor = {
+      x: (x - bounds.left) / bounds.width,
+      y: (y - bounds.top) / bounds.height,
+    };
+    planetEntryPositions.set(planetId, anchor);
+    positionPlanetEntry(planetId, anchor);
+    if (!button.disabled) return;
+    button.disabled = false;
+    button.classList.add("is-revealed");
+    planetEntryLayer.removeAttribute("aria-hidden");
+    planetNavigationHint.textContent = `${planetDefinitions[planetId].name} revealed. Tap it to visit.`;
+  }
+
+  function positionPlanetEntry(planetId, anchor) {
+    const button = planetEntryButtons.get(planetId);
+    const element = planetSceneElements.get(planetId);
+    if (!button || !element) return;
+    const bounds = element.getBoundingClientRect();
+    const x = bounds.left + anchor.x * bounds.width;
+    const y = bounds.top + anchor.y * bounds.height;
+    const halfWidth = button.offsetWidth / width * 50;
+    const halfHeight = button.offsetHeight / height * 50;
+    button.style.left = `${Math.max(halfWidth, Math.min(100 - halfWidth, x / width * 100))}%`;
+    button.style.top = `${Math.max(halfHeight, Math.min(100 - halfHeight, y / height * 100))}%`;
+  }
+
   function findStar(point) {
     let nearest = null;
     let distance = Infinity;
@@ -1019,7 +1197,7 @@
   }
 
   function startPointer(event) {
-    if (isMain || (event.button !== undefined && event.button !== 0)) return;
+    if (isMain || isPlanetPage || (event.button !== undefined && event.button !== 0)) return;
     event.preventDefault();
     const point = coordinates(event);
     pointer = {
@@ -1031,6 +1209,7 @@
       hasPart: false,
     };
     canvas.setPointerCapture(event.pointerId);
+    revealPlanetAtPoint(point);
     const star = findStar(point);
     if (star) {
       starDrag = { star, x: point.x, y: point.y, startX: point.x, startY: point.y };
@@ -1049,6 +1228,7 @@
       starDrag.y = point.y;
       return;
     }
+    revealPlanetAtPoint(point);
     const previous = pointer.points[pointer.points.length - 1];
     const distance = Math.hypot((point.x - previous.x) * width, (point.y - previous.y) * height);
     if (distance >= 12) {
@@ -1109,6 +1289,11 @@
   canvas.addEventListener("pointerup", endPointer);
   canvas.addEventListener("pointercancel", endPointer);
   window.addEventListener("resize", resize);
+  if (isPlanetPage) {
+    const savedAvatar = readSavedAvatar();
+    if (isAvatarDataUrl(savedAvatar)) setLocalAvatar(savedAvatar);
+  }
+  initializePlanetPage();
   initializeCharacterCreator();
   if (isMain) {
     window.addEventListener("pointerdown", activateAudio);

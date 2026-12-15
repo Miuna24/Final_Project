@@ -12,11 +12,11 @@
   <body data-mode="participant">
     <div class="space-scene" aria-hidden="true">
       <img class="space-scene__sky" src="/Art_101_Background.png" alt="">
-      <img class="space-scene__planet space-scene__planet--home" src="/Art_101_Planet.png" alt="">
-      <img class="space-scene__planet space-scene__planet--northwest" src="/Art_101_Planet_2.png" alt="">
-      <img class="space-scene__planet space-scene__planet--northeast" src="/Art_101_Planet.png" alt="">
-      <img class="space-scene__planet space-scene__planet--southwest" src="/Art_101_Planet_2.png" alt="">
-      <img class="space-scene__planet space-scene__planet--southeast" src="/Art_101_Planet_2.png" alt="">
+      <img class="space-scene__planet space-scene__planet--home" data-planet-id="home" src="/Art_101_Planet.png" alt="">
+      <img class="space-scene__planet space-scene__planet--northwest" data-planet-id="northwest" src="/Art_101_Planet_2.png" alt="">
+      <img class="space-scene__planet space-scene__planet--northeast" data-planet-id="northeast" src="/Art_101_Planet.png" alt="">
+      <img class="space-scene__planet space-scene__planet--southwest" data-planet-id="southwest" src="/Art_101_Planet_2.png" alt="">
+      <img class="space-scene__planet space-scene__planet--southeast" data-planet-id="southeast" src="/Art_101_Planet_2.png" alt="">
       <img class="space-scene__stars space-scene__stars--cluster-one" src="/Stars.png" alt="">
       <img class="space-scene__stars space-scene__stars--cluster-two" src="/Stars_2.png" alt="">
       <img class="space-scene__stars space-scene__stars--southwest" src="/Stars_2.png" alt="">
@@ -52,6 +52,14 @@
     <img class="water-star water-star--three" src="/Stars.png" alt="" aria-hidden="true">
     <img class="water-star water-star--four" src="/Stars.png" alt="" aria-hidden="true">
     <img class="water-star water-star--five" src="/Stars.png" alt="" aria-hidden="true">
+    <div id="planet-entry-layer" class="planet-entry-layer" aria-hidden="true">
+      <button class="planet-entry" type="button" data-planet-entry="home" aria-label="Visit Home Planet" disabled>Visit</button>
+      <button class="planet-entry" type="button" data-planet-entry="northwest" aria-label="Visit Northwest Planet" disabled>Visit</button>
+      <button class="planet-entry" type="button" data-planet-entry="northeast" aria-label="Visit Northeast Planet" disabled>Visit</button>
+      <button class="planet-entry" type="button" data-planet-entry="southwest" aria-label="Visit Southwest Planet" disabled>Visit</button>
+      <button class="planet-entry" type="button" data-planet-entry="southeast" aria-label="Visit Southeast Planet" disabled>Visit</button>
+    </div>
+    <p id="planet-navigation-hint" class="planet-navigation-hint" aria-live="polite">Part the water to reveal planets, then tap one to visit.</p>
     <video id="shape-source" class="shape-video-source" src="/Exercise5_Part1.mp4" muted autoplay loop playsinline preload="auto" aria-hidden="true"></video>
     <div class="shape-field">
       <button class="shape-token shape-token--one" type="button" aria-label="Transform floating shape into a star">
@@ -80,9 +88,7 @@
         </svg>
       </button>
     </div>
-    <img class="floating-star-art floating-star-art--one" src="/Stars.jpg" alt="" aria-hidden="true">
-    <img class="floating-star-art floating-star-art--two" src="/Stars.jpg" alt="" aria-hidden="true">
-    <img class="floating-star-art floating-star-art--three" src="/Stars.jpg" alt="" aria-hidden="true">
+
     <button id="quote-overlay" class="quote-overlay" type="button" aria-label="Dismiss quotation">
       <span class="quote-content">
         <span class="quote-text">“For my part I know nothing with any certainty, but the sight of the stars makes me dream”</span>

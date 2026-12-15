@@ -6,9 +6,22 @@ const { WebSocketServer, WebSocket } = require("ws");
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT = __dirname;
+const planetIds = new Set(["home", "northwest", "northeast", "southwest", "southeast"]);
+const planetPageEntries = {
+  home: ["planet-home.html", "text/html; charset=utf-8"],
+  northwest: ["planet-northwest.html", "text/html; charset=utf-8"],
+  northeast: ["planet-northeast.html", "text/html; charset=utf-8"],
+  southwest: ["planet-southwest.html", "text/html; charset=utf-8"],
+  southeast: ["planet-southeast.html", "text/html; charset=utf-8"],
+};
 const files = {
   "/": ["index.html", "text/html; charset=utf-8"],
   "/main": ["main.html", "text/html; charset=utf-8"],
+  "/planet-home.html": planetPageEntries.home,
+  "/planet-northwest.html": planetPageEntries.northwest,
+  "/planet-northeast.html": planetPageEntries.northeast,
+  "/planet-southwest.html": planetPageEntries.southwest,
+  "/planet-southeast.html": planetPageEntries.southeast,
   "/styles.css": ["styles.css", "text/css; charset=utf-8"],
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
   "/Exercise5_Part1.mp4": ["Exercise5_Part1.mp4", "video/mp4"],
@@ -21,11 +34,14 @@ const files = {
   "/Stars_3.png": ["Stars_3.png", "image/png"],
   "/Stars_Shine.png": ["Stars_Shine.png", "image/png"],
 };
+const planetPages = new Map(Object.entries(planetPageEntries));
 const maxAvatarDataUrlLength = 30000;
 const avatarDataUrlPattern = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
 
 const server = http.createServer((request, response) => {
-  const entry = files[new URL(request.url, "http://localhost").pathname];
+  const requestUrl = new URL(request.url, "http://localhost");
+  const entry = files[requestUrl.pathname] ||
+    (requestUrl.pathname === "/planet" ? planetPages.get(requestUrl.searchParams.get("planet")) : null);
   if (!entry) {
     response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     response.end("Not found");
@@ -86,6 +102,7 @@ const server = http.createServer((request, response) => {
 const sockets = new Map();
 const mainDisplays = new Set();
 const participantAvatars = new Map();
+const participantLocations = new Map();
 const webSockets = new WebSocketServer({ server, maxPayload: 32768 });
 let nextRecipient = 0;
 
@@ -131,6 +148,18 @@ function handleMessage(id, socket, message) {
     }
     participantAvatars.set(id, message.data);
     sendToMainDisplays({ type: "avatar", participantId: id, data: message.data });
+    return;
+  }
+
+  if (message.type === "location") {
+    if (mainDisplays.has(id) ||
+        (message.planetId !== null && !planetIds.has(message.planetId))) {
+      console.warn("Ignored invalid participant planet location.");
+      return;
+    }
+    if (message.planetId === null) participantLocations.delete(id);
+    else participantLocations.set(id, message.planetId);
+    sendToMainDisplays({ type: "location", participantId: id, planetId: message.planetId });
     return;
   }
 
@@ -193,6 +222,9 @@ webSockets.on("connection", (socket, request) => {
     for (const [participantId, data] of participantAvatars) {
       send(socket, { type: "avatar", participantId, data });
     }
+    for (const [participantId, planetId] of participantLocations) {
+      send(socket, { type: "location", participantId, planetId });
+    }
   }
   send(socket, { type: "welcome", id, participants: sockets.size });
   broadcast({ type: "participants", count: sockets.size });
@@ -211,9 +243,11 @@ webSockets.on("connection", (socket, request) => {
 
   socket.on("close", () => {
     const hadAvatar = participantAvatars.delete(id);
+    const hadLocation = participantLocations.delete(id);
     sockets.delete(id);
     mainDisplays.delete(id);
     if (hadAvatar) sendToMainDisplays({ type: "avatar-remove", participantId: id });
+    if (hadLocation) sendToMainDisplays({ type: "location-remove", participantId: id });
     broadcast({ type: "participants", count: sockets.size });
   });
 
